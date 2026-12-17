@@ -1,0 +1,264 @@
+Syntax checks exit 0
+=== r384_work/tests/r361_test.js
+PASS wolf only: no invented local danger
+PASS local scavenger is a different threat
+PASS fresh route only, no certainty about current animal location
+PASS stale, nonadjacent, wrong animal and future tracks are ignored
+PASS rest disabled during danger or absence of companion
+PASS first rest advances clock by 10, saves once, speaks once, no repeat
+PASS rest stays consumed after save JSON roundtrip
+PASS new waypoint may rest once and midnight rolls over
+PASS no claim about Avren before voice testimony
+9 checks passed (isolated functions with mocked game services, not Android gameplay)
+=== r384_work/tests/r362_test.js
+PASS bridge has contextual help with time cost
+PASS crossroads does not invent a shard
+PASS owned shard enables evidence discussion without spending it
+PASS farewell does not thank for absent actions
+PASS help remembered after save roundtrip
+PASS ordinary rest preserved at other positions
+PASS arrival recorded once, separate from reward
+PASS pending farewell restored after reload only at camp
+PASS closing farewell persists and never reopens
+PASS old saves without arrival marker do not reopen farewell
+10 isolated checks passed; no Android runtime test.
+=== r384_work/tests/r363_test.js
+PASS first encounter offers observe, approach, leave
+PASS cannot compare before first clue
+PASS compare records a new clue only once
+PASS clue survives saved flags and return
+PASS hare moves during comparison: no invented evidence
+PASS approach moves actual hare without granting clue
+PASS approach does not move hare twice if tick moved it
+PASS leave preserves hare and consumes no time
+PASS danger blocks stale actions
+PASS new danger during approach does not force flight or overlay
+PASS old saves and absent hare safe
+11 isolated checks passed. No Android or browser integration test.
+=== r384_work/tests/r364_test.js
+PASS legacy save default
+PASS counterattack does not reset pattern
+PASS third repeated dodge raises risk
+PASS alternate defense reduces pattern
+PASS never negative and bounded
+PASS bandit changes attack after repeated dodges
+PASS boar near uses sweep
+PASS read reduces risk
+PASS fatigue and leg injury increase risk
+PASS training does not learn new pattern
+PASS world weather mapped
+PASS weather mapped for loaded and new fights
+PASS observation consumed on attack response
+13 checks passed
+=== r384_work/tests/r365_test.js
+13 visual state scenarios passed (mock DOM; no WebView)
+=== r384_work/tests/r366_test.js
+PASS narration only when idle
+PASS current visible dialogue goes to hunter
+PASS changed location
+PASS revisit same location
+PASS new game
+PASS travel and menus
+PASS background
+PASS danger or absent companion
+PASS changed or hidden dialogue
+PASS no duplicate outside battle
+PASS show combat meters only
+PASS fallback when meters unavailable
+12 isolated checks passed
+=== r384_work/tests/r368_test.js
+PASS both existing scavenger IDs retain species identity
+PASS scavenger portrait overrides legacy boar in world and result
+PASS scavenger never selects boar frame in any phase
+PASS bandit and possible genuine boar art stay separate
+PASS scavenger attack uses rustle, not boar snort
+PASS forced boar title removed
+PASS secondary combat frame suppressed for scavenger only
+PASS report retained on same visit before a new event
+PASS report cleared by new encounter, new visit or loaded game
+PASS render integrates report clearing for battle and new encounter
+10 isolated checks passed; no Android or full browser runtime.
+=== r384_work/tests/r369_test.js
+PASS actual live wolf departure earns respite
+PASS scavenger departure earns same respite
+PASS hare or staying predator cannot grant respite
+PASS dead, replaced and missing actors cannot grant respite
+PASS first and second steps protected, third expires
+PASS time expires at 60 minutes even without travel
+PASS old save missing flag or invalid state safe
+PASS persisted record survives JSON round trip
+PASS three automatic attack branches gated, explicit interactions untouched
+PASS local inspection explicitly optional and no invented predator
+PASS wait writes only after departure and before save
+11 isolated checks passed
+=== r384_work/tests/r370_test.js
+PASS crossroads, bridge and open road have no cover
+PASS actual forest concealment and existing camp shelter
+PASS bandit study matches actual terrain
+PASS stale saved bandit cover and hidden state invalidated
+PASS real concealment not erased
+PASS new state receives location cover
+PASS hide guard refuses unavailable or already occupied cover
+PASS retreat and concealment are visually distinct
+PASS open road bypass remains risky while real cover retains prior rules
+PASS visual treatment does not add a second image or intercept input
+PASS study and saved-state normalization run before rendering
+11 isolated checks passed
+=== r384_work/tests/r371_test.js
+PASS species-specific dodge labels
+PASS bandit mid range opening provides meaningful choices, no remote strike
+PASS distance is finite and only available in opening
+PASS far range improves but does not guarantee retreat
+PASS tree moves require actual cover
+PASS wolf-only evade button and cost guard
+PASS downed character cannot use normal retreat or distance
+PASS low stamina removes costly dodge
+PASS larger combat image bounded for short screens
+PASS closing distance explicitly narrated and movement marks window consumed
+10 isolated checks passed
+=== r384_work/tests/r372_test.js
+PASS new traveler on bridge only
+PASS refusal hides only current visit
+PASS old refusal without visit allows a meaningful second chance
+PASS resolved traveler and moving traveler cannot use old bridge dialogue
+PASS paused aid remains available
+PASS refusal recorded before close and help clears it
+PASS direct dialogue action guarded as well as visible button
+PASS distinct portrait is valid RIFF webp
+8 isolated checks passed
+=== r384_work/tests/r373_test.js
+PASS initial offer has clarification and choices
+PASS clarification does not send back to same offer
+PASS remembered clarification hides repetitive question
+PASS declined quest still allows explicit reconsideration
+PASS active task gives directions, net reward and no second advance
+PASS found flag alone cannot grant reward
+PASS return consumes bag and grants correct reward and reputation only once
+PASS opened quest cannot return and has price penalty
+PASS persistent flags and action guard integrated
+9 isolated checks passed
+=== r384_work/tests/r374_test.js
+PASS standard price and no forced fight
+PASS pay available in both negotiation branches
+PASS reputation prices stay unchanged
+PASS work offer lets player submit newly gathered clues once
+PASS guard dialogue cannot be used remotely
+PASS ordinary inspection opens dialogue without combat
+PASS explicit challenge validates availability
+PASS payment and shortcut reject stale unsafe controls
+PASS night closure unchanged and shortcut wording precedes arrival
+9 isolated checks passed
+=== r384_work/tests/r375_test.js
+PASS first encounter contains one image and unique actions
+PASS known clue replaces first observation; optional question appears once
+PASS completed comparison only shows new feedback and no compare button
+PASS question unavailable after answer and no duplicated observation
+PASS stale visit feedback is not repeated
+PASS action gate rejects repeated compare and wait but accepts leave
+PASS unrelated creature keeps original actions and panel
+PASS flight receipt is valid only during the originating safe visit
+PASS focus and dismissal wiring use existing flight art and hide location art
+9 isolated checks passed
+=== r384_work/tests/r376_test.js
+PASS intro only talk or skip
+PASS clue choice unavailable before final beat
+PASS question to system cannot repeat
+PASS each conversation beat allows leaving
+PASS hero line not replayed as bird
+PASS guard rejects stale button and danger
+PASS species-specific card identification
+PASS portrait specific and stale receipt discarded
+PASS scene focus respects active encounter and danger
+9 isolated checks passed
+=== r384_work/tests/r377_test.js
+PASS fed night preview matches real effects
+PASS unfed nights restore only limited stamina
+PASS starvation floor accurately reported
+PASS full unwounded rested hero cannot sleep
+PASS unfed full wounded hero cannot sleep without need
+PASS sleepless full hero can sleep even without ration
+PASS unsafe camp cannot trigger night rest
+PASS day rest advances shared clock and clears hunger
+PASS day rest cannot conjure food or heal free
+PASS labels use exact bounded gains
+10 isolated checks passed
+=== r384_work/tests/r378_test.js
+PASS trap closeup follows inspection only
+PASS cargo closeup uses receipt only
+PASS hare closeup only after successful comparison on same visit
+PASS distinct battle colors without false observation attack
+4 isolated checks passed
+=== r384_work/tests/r379_test.js
+PASS repeated identical events grouped with count, newest order
+PASS input history stays unchanged
+PASS display limit applied after grouping so older unique events remain visible
+PASS different clues and outcomes remain distinct
+PASS notes and event text escaped and count visible
+PASS new hero still sees training
+PASS experienced hero sees neutral optional exploration
+PASS lesson flags not auto completed, exploration gates retained
+PASS visit number alone does not invent tracks; real tracking remains
+9 isolated checks passed
+=== r384_work/tests/r380_test.js
+PASS serial roles, Russian offline voices and FIFO queue
+PASS old callbacks ignored after retry, completion once
+PASS watchdog clears stuck job and continues queue
+PASS stop invalidates callbacks and clears timers and queue
+PASS callback exception cannot jam the queue
+PASS queued speech from old location or tab is discarded
+PASS background blocks even forced playback
+PASS only passive duplicate appended lines deduplicated, explicit replay preserved
+PASS global and NPC mute respected, hero never voiced
+PASS no non-Russian or remote browser voice fallback
+PASS ambient kinds check speech, render cancels stale scene voice
+11 isolated checks passed
+=== r384_work/tests/r382_test.js
+PASS intro seated art, decline remains seated
+PASS helping frame is only used for the actual action beat; after aid, standing frame
+PASS Savr visual changes only for traveler; labels retain original choice ids and disabled state
+PASS fox portrait supersedes panorama only when actually shown
+PASS opened fox inspection obtains unique new detail without changing game flags, no duplicate image
+PASS only actual wagon engraving at fork obtains engraving image
+PASS wolf first entry repositions, repeat repaint preserves current scroll, exit restores ordinary scene
+PASS ordinary and hardcore menus group original buttons exactly once
+PASS all art embedded locally and distinct, no network or save mutation in patch
+9 isolated r382 tests passed (mock DOM and source checks, not browser/Android).
+=== r384_work/tests/r383_test.js
+PASS 23 distinct embedded WebP sources equal supplied assets
+PASS gate shortcut does not clear blockade; defeated guard not shown
+PASS closed arrival prevents open-gate and shortcut-entry images
+PASS separate daytime and night shortcut sequences; official crossing not secret trail
+PASS guard art switches at night and restores default when leaving
+PASS road timing is paint-only; returns to normal image
+PASS map hides location, returns to scene without changing game
+PASS work image requires committed work receipt and changes back
+PASS wolf art matches phase, action, weapon, weather, range and terrain
+PASS camp fires only after commitment; actual rest, not no-op; clears on leaving
+PASS grammatical coin counts, no state mutation
+11 r383 tests passed (isolated JS; not Android or browser)
+=== r384_work/tests/r384_test.js
+PASS 18 unique embedded sources byte-for-byte match WebP files
+PASS clean unarmed charge dodge only; no graze, short snap, fall, wrong range/place, weapon or outcome
+PASS rise only when previous action and opening cause agree
+PASS no broken-branch picture without actual committed loss message and zero durability
+PASS wolf illustration restores base on next state without touching battle
+PASS trace respects freshness, local position, no dead-body or unrelated trail
+PASS trace categories distinguish small large and chase without claiming a corpse or species
+PASS only selected visible trace takes over scene, close or danger restores path
+PASS Avren part frame follows actual action, physical location unchanged, expiry restores walking card
+PASS Savr choice after dialogue gets night departure; joining again or changing visit cancels it
+PASS no replay on load or already parted state; failed action no art
+PASS cold hearth only after real extinguished flame, never while burning or before ignition
+PASS journal unlocks only after actual note or hare clue; quest unlock unchanged; no saved data mutation
+PASS day rustle respects voice, existing ambiance, SFX, night and scene; old kinds have priority
+PASS offline audio samples deterministic, finite, fade at boundaries, no game RNG
+15 r384 isolated checks passed (mock DOM and deterministic selectors; not browser/Android).
+=== r384_work/tests/r367_integration.js
+PASS help, time and state combine across revisions
+PASS next road choice uses item without consuming it
+PASS no reward during travel or before arrival
+PASS real arrival state, farewell and one reward
+PASS reload keeps both reward and pending farewell; close persists
+PASS voice evidence includes heard whisper at creek and asked at mushrooms
+PASS old rest text guarded after a new question
+7 cross-module scenarios passed (mocked services, not browser or Android).
