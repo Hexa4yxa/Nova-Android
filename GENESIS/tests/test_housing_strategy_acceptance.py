@@ -91,5 +91,67 @@ class StrategyAcceptance(unittest.TestCase):
         self.assertTrue(g.s['house_levels'][0] == 2 or g.s['houses'] > 1, 'Жилой проект не завершился')
 
 
+    def test_binder_has_to_be_physically_gathered_delivered_and_crafted(self):
+        for q in g.s['people']:
+            q['home'] = 0
+        g.s['stock58'].update({'Клей': 0, 'Смола': 0, 'Топор': 1, 'Нож': 1})
+        self.submit('Жильё', 'Начать жильё', 'Доставить еду')
+        self.assertEqual((g.qty58('Клей'), g.qty58('Смола')), (0, 0))
+        harvest = unload = craft = frame = False
+        for role in ['торговец', 'строитель', 'фермер', 'лесоруб'] * 36:
+            resin, glue, wood, base = g.qty58('Смола'), g.qty58('Клей'), g.s['wood'], g.s['frame58']
+            q = self.step(role)
+            new_resin, new_glue = g.qty58('Смола'), g.qty58('Клей')
+            if q.get('parcel58') == 'Смола' and q['carry'] > 0 and resin == 0:
+                self.assertEqual((new_resin, new_glue), (0, 0))
+                self.assertFalse(g.ready58('Каркас'))
+                harvest = True
+            if new_resin > resin:
+                self.assertTrue(harvest)
+                self.assertFalse(g.ready58('Каркас'))
+                unload = True
+            if new_glue > glue:
+                self.assertTrue(unload)
+                self.assertEqual((resin - new_resin, new_glue - glue), (2, 1))
+                craft = True
+            if not base and g.s['frame58']:
+                self.assertTrue(craft)
+                self.assertEqual((glue - new_glue, wood - g.s['wood']), (1, 6))
+                frame = True
+                break
+        self.assertTrue(harvest and unload and craft and frame,
+                        (harvest, unload, craft, frame, g.s['log'][:8]))
+
+    def test_model_off_automatic_housing_remains_possible(self):
+        self.submit('Снабжение', 'Доставить еду', 'По профессии')
+        g.s['gemma_enabled'] = False
+        self.assertTrue(g.need_housing())
+        for _ in range(4):
+            self.step('фермер')
+        self.assertTrue(g.s['expand'] or (g.s['community_build'] or {}).get('kind') == 'floor')
+
+    def test_housing_focus_is_not_permission_to_build_when_step_is_food(self):
+        for q in g.s['people']:
+            q['home'] = 0
+        self.assertTrue(g.need_housing())
+        self.submit('Жильё', 'Доставить еду', 'По профессии')
+        self.assertFalse(g.s['expand'] or g.s['community_build'])
+        self.step('фермер')
+        self.assertFalse(g.s['expand'] or g.s['community_build'])
+
+    def test_unrelated_automatic_school_not_regressed(self):
+        g.s.update(houses=2, house_levels=[2, 2], food=100)
+        for q in g.s['people']:
+            q['home'] = 0
+        for n in (20, 21):
+            q = copy.deepcopy(g.s['people'][0])
+            q.update(id=n, age=10, partner=None, name=f'Ученик {n}', role='ученик', home=0)
+            g.s['people'].append(q)
+        self.assertFalse(g.need_housing())
+        self.submit('Ремёсла', 'По профессии', 'По профессии')
+        self.step('фермер')
+        self.assertEqual('school', (g.s['community_build'] or {}).get('kind'))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
