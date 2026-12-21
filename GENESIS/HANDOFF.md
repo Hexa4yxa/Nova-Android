@@ -1,8 +1,15 @@
 # GENESIS — передача работы
 
-**Последняя сверка: 21 декабря 2026, после PR №44.** Эта страница сообщает, где остановились, а не заменяет [штаб](https://github.com/Hexa4yxa/Nova-Android/issues/42) и журнал Git.
+**Последняя сверка: 21 декабря 2026, после PR №46.** Эта страница сообщает, где остановились, а не заменяет [штаб](https://github.com/Hexa4yxa/Nova-Android/issues/42) и журнал Git.
 
-## Где продолжить
+## Актуальный кандидат (приоритет над историей ниже)
+
+- [PR №46](https://github.com/Hexa4yxa/Nova-Android/pull/46), head `9e3d9e8336665b2908a8d2550f5987f6b1e93890`, draft, база `genesis/qa-idle-061`. Не объединять с конкурирующим черновиком стратегии.
+- SHA-256 исходника по PR: `f3b60abb589c05245dc41bbe14ba47b8ad2637de3215069dddb141148de888ad`; ZIP по PR: `6d7f531cf31598385b48e5f84b30792fb187518eda3bcc79ada59b6dc2832c0e`.
+- Сверены статусы [CI 50794718488](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50794718488): integrated success, исходник/архив/миграция/откат и Chromium 360×720 success. Не повторный локальный запуск.
+- Марс сообщил о передаче ZIP владельцу. Следующий шаг: результат запуска кнопкой, миграции мира и настоящей Gemma на Redmi. Кандидат не менять до сверки. PR не объединён, релиз не выпущен.
+
+## Где продолжить (история до интеграции)
 
 - Рабочая ветка: `genesis/develop`. Чистая база: [NOVA60.py](baseline/NOVA60.py), SHA-256 `1ecfbfd64b83006a0ee285573d239b6378242b9589f7a05d8cdecdafceadcbef`. `main` не менять.
 - [Заселение](patches/061-family-housing.patch) и [автоход](patches/061-time-gemma.patch) применяются к базе и проверены вместе. На связке прошли локальные регрессии заселения, времени, установщика и сохранения 0.60; отдельно прошёл Hypothesis. [Отчёт](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7909561596).
