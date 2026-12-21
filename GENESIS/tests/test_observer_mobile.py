@@ -63,6 +63,24 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#db58')).to_contain_text('Доски ×6')
                     assert page.locator('#db58').count()==1
                     page.locator('[data-tab=world]').tap()
+                    page.locator('#observer60-open').tap()
+                    expect(page.locator('#observer60')).to_be_visible()
+                    expect(page.locator('#milestone61')).to_be_visible()
+                    expect(page.locator('#milestone61-era')).to_have_text('Сейчас · У истоков')
+                    expect(page.locator('#milestone61-next')).to_have_text('Достроить первый дом')
+                    expect(page.locator('#milestone61-steps li')).to_have_text([
+                        'Не хватает · Каркас','Не хватает · Уложено досок: 0/12'])
+                    expect(page.locator('#observer60-project')).not_to_be_visible()
+                    update(frame58=True,progress=9)
+                    expect(page.locator('#milestone61-steps li')).to_have_text([
+                        'Готово · Каркас','Не хватает · Уложено досок: 9/12'])
+                    update(done=True,houses=1,house_levels=[1],frame58=False,progress=0)
+                    expect(page.locator('#milestone61-era')).to_have_text('Сейчас · Первое поселение')
+                    expect(page.locator('#milestone61-next')).to_have_text('Обработка железа и ремёсла')
+                    expect(page.locator('#milestone61-steps')).not_to_be_visible()
+                    expect(page.locator('#observer60-project')).to_be_visible()
+                    page.locator('#observer60-close').tap()
+                    update(done=False,houses=0,house_levels=[],frame58=False,progress=0)
                     full=page.locator('#full')
                     full.tap()
                     expect(full).to_have_text('Выйти')
@@ -194,7 +212,7 @@ with tempfile.TemporaryDirectory() as d:
                         assert result.ok and result.headers['content-type'].startswith('text/plain'), (export,result.status)
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal and HTTP exports passed')
+                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
