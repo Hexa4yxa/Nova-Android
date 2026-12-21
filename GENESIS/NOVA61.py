@@ -2494,9 +2494,79 @@ def advise57(job,strategy,orders,ask,data):
         advice='Ответ не получен.'
     return ' | '.join([strategy[0]]+orders+[req['name'],advice])
 
+NOVA_MEMO_PLACES61={'forest':'лес','mill':'лесопилка','market':'склад','farm':'поле',
+                    'site':'стройка','school':'школа','yard':'двор','storehouse':'амбар'}
+
+def nova_memo_place61(key):
+    if key in NOVA_MEMO_PLACES61: return NOVA_MEMO_PLACES61[key]
+    if key in regions: return regions[key][0]
+    if isinstance(key,str) and re.fullmatch(r'home[0-9]+',key):
+        return 'дом №'+str(int(key[4:])+1)
+    return ''
+
+def nova_memo_short61(value,limit):
+    # One line, without mutating the player's saved text.
+    text=' '.join(str(value or '').split())
+    return text if len(text)<=limit else text[:limit-1]+'…'
+
+def resident_nova_memo61(p):
+    # Read-only snapshot for the resident selected for personal Gemma advice.
+    who=f"{p['name']}, {p['age']} лет, {p['role']}"
+    specialty=p.get('specialty')
+    if specialty and specialty!=p['role']:
+        who+=' / '+specialty
+    place=nova_memo_place61(p.get('where'))
+    carry=pack58(p)
+    condition=f"здоровье {p['health']}, силы {p['energy']}, голод {p['hunger']}"
+    cargo=(f"{carry['title']} ×{carry['units']}, вес {carry['mass']}/{carry['limit']}"
+           if carry['units'] else f"груза нет, предел {carry['limit']}")
+    stats=[f"{k} {v:g}" for k,v in sorted(p.get('skill',{}).items(),
+           key=lambda item:(item[0] not in (p['role'],specialty),-item[1],item[0]))[:2]]
+    current=order(p)
+    action_rows=options(p)
+    codes={a for a,_,_ in action_rows}
+    # Preserve real action ordering within either group. Keep critical care,
+    # cargo and professional work ahead of incidental options in this excerpt.
+    preferred=('eat','rest','care','day_off','deliver','supply','build','unload58',
+               'exp_return','exp_search','cut','farm','saw','take','heal','teach')
+    action_rows=sorted(action_rows,key=lambda row:row[0] not in preferred)
+    actions=[]
+    for code,label,destination in action_rows[:4]:
+        dest=nova_memo_place61(destination)
+        actions.append(nova_memo_short61(label,37)+((' → '+dest) if dest else ''))
+    if len(action_rows)>4:actions.append('+'+str(len(action_rows)-4))
+    record=''
+    notes=p.get('lessons51',[])
+    if notes:
+        last=notes[-1]
+        if last.get('result'): record='Подтверждено: '+nova_memo_short61(last['result'],52)
+        elif last.get('obstacle'): record='Помеха по прошлому совету: '+nova_memo_short61(last['obstacle'],44)
+    if not record and p.get('acted49') and type(p.get('acted_day49')) is int and p.get('action'):
+        record='Последний ход: '+nova_memo_short61(p['action'],52)
+    hint=''
+    menu=choices_for(p)
+    if 'deliver' in codes and 'древесина' in menu and carry['title']=='Брёвна' and carry['units']:
+        hint='Подсказка: доставить уже взятые брёвна.'
+    elif 'farm' in codes and 'снабжение' in menu and stock50('food')<max(6,2*len(s['people'])):
+        hint='Подсказка: еды мало, можно помочь на поле.'
+    directive=nova_memo_short61(p.get('profile'),160)
+    fixed=(f"Житель: {nova_memo_short61(who,72)}. Факты: {condition}; "
+           + (place+'; ' if place else '')+cargo+'.')
+    picks= ' Сейчас: '+nova_memo_short61(' / '.join(actions),125)+'.' if actions else ''
+    extra=(' Навыки: '+nova_memo_short61(', '.join(stats),44)+'.' if stats else '')
+    if current:extra+=' Поручение: '+nova_memo_short61(current,30)+'.'
+    saved=' Записанный профиль: '+directive+'.' if directive else ''
+    # Bound growth on Redmi without dropping the saved instruction or legal
+    # choices. Only low-priority details and the optional hint fill spare space.
+    memo=fixed+saved+picks
+    for part in (extra,(' '+record+'.') if record else '',(' '+hint) if hint else ''):
+        if part and len(memo+part)<=575:memo+=part
+    return memo
+
 def make_request():
     menus=[]; ids={}
     req=petition51()
+    resident=next((p for p in s['people'] if p['id']==req['person']),None)
     vision=s['vision51']
     courses=list(VISIONS) if not vision or vision['until']<=s['day'] else [vision['name']]
     urgent=[]
@@ -2507,8 +2577,6 @@ def make_request():
     for p in s['people']:
         jobs=choices_for(p)
         menus.append(jobs); ids[p['id']]=signature(p)
-        if p['id']==req['person']:
-            req['body57']=f"{p['name']}, {p['age']} лет, {'жен.' if p['sex']=='f' else 'муж.'}, {p['role']}, {p.get('specialty','')}. Здоровье {p['health']}, силы {p['energy']}, голод {p['hunger']}. {p['profile'][:160]} {mind51(p)['mood']}."
     tech=[] if any(not d['done'] for d in s['projects']) else tech_choices()
     c=s.get('candidate')
     admit=bool(c and not candidate_block())
@@ -2543,7 +2611,7 @@ def make_request():
     job=dict(clock53=s['clock_hours'],petition=req,urgent=urgent,context=context,names=[q['name'] for q in s['people']],recipients=recipients,goals=progress49(),stage='Выбор стратегии',ids=ids,menus=menus,fields=fields,renew=renew,tech=tech,candidate=c['id'] if admit else None,day=s['day'],strategy=s['architect_profile'],start=time.monotonic(),result=queue.Queue(1))
     job.update(avoid59=', '.join(s['ideas58']) or 'клей, смола',press59=bool(qty58('Пресс')),reserved59={k.casefold() for k in list(BASE58)+list(REC58)+list(sites58())+['Каркас','Название','Не знаю','По нужде','Запас есть']})
     job['routes57']={goal:[route57(p,m,goal) for p,m in zip(s['people'],menus)] for goal in fields[0]}
-    job['personal57']=req.get('body57','Поселение')+' '+next((str(pack58(p))+' '+stage58(p)+' '+str(p.get('dream','')) for p in s['people'] if p['id']==req['person']),'')
+    job['personal57']=resident_nova_memo61(resident) if resident is not None else 'Поселение'
     return job,dict(messages=[dict(role='user',content=prompt)],grammar=grammar49(fields,True,True).replace('{1,120}','{1,60}'),temperature=.25,max_tokens=174,stream=False,cache_prompt=True,chat_template_kwargs={'enable_thinking':False})
 
 def accept_plan(job,raw):
