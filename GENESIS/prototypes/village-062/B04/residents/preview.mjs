@@ -21,5 +21,14 @@ const loads = ['builder','child','farmer','lumberjack'].map(key =>
 inject('Promise.all([load(atlas,', read('preview.js').toString() +
        '\n  Promise.all([' + loads.join(',') + ',load(atlas,');
 inject('function personArt(p,walking,s){',
-       'function personArt(p,walking,s){\n    if(previewPerson(p,walking,s)) return true;');
-writeFileSync(target,source.slice(0,start)+art+source.slice(end),{flag:'wx'});
+       'function personArt(p,walking,s,scale){\n    if(previewPerson(p,walking,s,scale)) return true;');
+inject('paint,personArt,active};','paint,personArt,active,pickCostume};');
+let page = source.slice(0,start)+art+source.slice(end);
+for (const [hook, replacement] of [
+  ['village03.personArt(p,walking,s)', 'village03.personArt(p,walking,s,k)'],
+  ['let q=mapPeople.reduce(', 'const hit=village03.pickCostume(mapPeople,x,y);if(hit){editById(hit.id);return}let q=mapPeople.reduce(']
+]) {
+  if (page.split(hook).length!==2) throw new Error('Tap hook mismatch');
+  page = page.replace(hook,replacement);
+}
+writeFileSync(target,page,{flag:'wx'});

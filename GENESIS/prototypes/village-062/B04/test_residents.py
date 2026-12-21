@@ -97,7 +97,7 @@ def pinch(page):
     cdp.detach()
 
 
-def mobile(g, worlds, url, screens):
+def mobile(g, worlds, url, screens, costumes):
     from playwright.sync_api import expect, sync_playwright
 
     with sync_playwright() as pw:
@@ -157,6 +157,21 @@ def mobile(g, worlds, url, screens):
                 page.locator("#close").tap()
 
             page.screenshot(path=screens / f"street-{w}.png")
+            if costumes:
+                # The higher head used to fall through to the roof behind it.
+                face, body = {360: ((276,419),(276,435)), 412: ((315,491),(315,509))}[w]
+                for pos in (face, body):
+                    page.touchscreen.tap(*pos)
+                    expect(page.locator("#edit")).to_be_visible()
+                    assert page.evaluate("editing") == 3
+                    expect(page.locator("#houseinfo")).not_to_be_visible()
+                    page.locator("#close").tap()
+                # Transparent top-left of the builder's sprite is still roof.
+                tap(454,259)
+                expect(page.locator("#housetitle")).to_contain_text("Дом 1")
+                expect(page.locator("#houseinfo")).to_be_visible()
+                page.locator("#houseinfo button").tap()
+                print("PASS face, torso, transparent corner over house", w, face, body)
             visible_resident(3)
             visible_resident(4)
             assert show("by-house") == camera
@@ -195,6 +210,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("screens", type=Path)
     parser.add_argument("--engine-only", action="store_true")
+    parser.add_argument("--costumes", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         home = os.environ.get("HOME")
@@ -211,7 +227,7 @@ def main():
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
                 try:
-                    mobile(g, worlds, f"http://127.0.0.1:{server.server_port}", args.screens)
+                    mobile(g, worlds, f"http://127.0.0.1:{server.server_port}", args.screens, args.costumes)
                 finally:
                     server.shutdown()
                     thread.join()

@@ -7,6 +7,7 @@ on:
       - 'GENESIS/prototypes/village-062/B04/residents/*.js'
       - 'GENESIS/prototypes/village-062/B04/residents/*.mjs'
       - 'GENESIS/prototypes/village-062/B04/residents/*.webp'
+      - 'GENESIS/prototypes/village-062/B04/test_residents.py'
 permissions:
   contents: read
 jobs:
@@ -33,7 +34,7 @@ jobs:
         run: |
           python -m pip install 'playwright==1.54.0'
           python -m playwright install --with-deps chromium
-          python "$CASE/test_residents.py" preview.py frames
+          python "$CASE/test_residents.py" preview.py frames --costumes
       - uses: actions/upload-artifact@v4
         with:
           name: resident-art
