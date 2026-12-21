@@ -1,0 +1,37 @@
+name: GENESIS housing strategy
+on:
+  pull_request:
+    branches: [genesis/qa-idle-061, genesis/develop]
+    paths: ['GENESIS/patches/061-housing-strategy-alt.patch', 'GENESIS/tests/test_housing_strategy_acceptance.py', '.github/workflows/genesis-housing-strategy.yml']
+permissions:
+  contents: read
+jobs:
+  strategy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Validate housing choices and material delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          mkdir "$d/stage" "$d/housing"
+          src="$(bash GENESIS/tests/prepare_qa_candidate.sh "$d/stage")"
+          cp "$src" "$d/housing/NOVA60.py"
+          diff_path="$PWD/GENESIS/patches/061-housing-strategy-alt.patch"
+          (cd "$d/housing" && git apply --check "$diff_path" && git apply "$diff_path")
+          c="$d/housing/NOVA60.py"
+          NOVA_STRATEGY_SOURCE="$c" python GENESIS/tests/test_housing_strategy_acceptance.py
+          NOVA_HOUSING_SOURCE="$c" python GENESIS/tests/test_family_housing.py
+          NOVA_TIME_SOURCE="$c" python GENESIS/tests/test_time_gemma.py
+          NOVA_IDLE_SOURCE="$c" python GENESIS/tests/test_idle_handoff.py
+          python GENESIS/tests/gameplay_smoke.py "$c" --http-only
