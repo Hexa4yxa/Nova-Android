@@ -1,0 +1,73 @@
+name: GENESIS 0.62 A03 and B03 verification
+on:
+  push:
+    branches:
+      - genesis/verify-062-a03b03
+permissions:
+  contents: read
+jobs:
+  staged-062:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact source and housing safety
+        run: |
+          baseline="$PWD/GENESIS/NOVA62.py"
+          echo "d1cfa508440b6a6be39d6036b024d376f550ae5d2804e725d114634b7acdb8b6  $baseline" | sha256sum -c -
+          cp "$baseline" /tmp/nova-original.py
+          git apply GENESIS/patches/062-housing-outcomes-advice.patch
+          echo "aa12c8dded768efd27a9430560d91ada82e5974f74d90f7c17917cf6b4ed6bdf  $baseline" | sha256sum -c -
+          git apply GENESIS/patches/062-visible-build.patch
+          candidate=/tmp/nova-a03b03.py
+          python GENESIS/tests/compose_a03b03.py "$baseline" GENESIS/prototypes/village-062/A03/assemble.py "$candidate"
+          python "$candidate" --build-info
+          python GENESIS/tests/test_pending_roof62.py /tmp/nova-original.py "$candidate"
+          sed "s/^EXPECTED=.*/EXPECTED='$(sha256sum "$candidate" | cut -d' ' -f1)'/" GENESIS/tests/test_advice_budget62.py >/tmp/test-advice-integrated.py
+          python /tmp/test-advice-integrated.py "$candidate"
+          python GENESIS/tests/test_combined_identity.py "$candidate"
+          NOVA_SOURCE="$candidate" python GENESIS/tests/test_family_capacity62.py
+          python GENESIS/tests/test_third_floor62.py GENESIS/NOVA61.py "$candidate"
+      - name: Offline protocol and full game regressions
+        run: |
+          candidate=/tmp/nova-a03b03.py
+          NOVA_STRATEGY_SOURCE="$candidate" python GENESIS/tests/test_housing_strategy_acceptance.py
+          NOVA_TIME_SOURCE="$candidate" python GENESIS/tests/test_time_gemma.py
+          NOVA_WOLF_SOURCE="$candidate" python GENESIS/tests/test_watch_boundary.py
+          python GENESIS/tests/test_resident_memo.py GENESIS/NOVA61.py "$candidate"
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf "$temp_home"' EXIT
+          HOME="$temp_home" python "$candidate" --suite60
+      - name: Install browser for offline mobile smoke
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: Actual 0.62 routes and phone-sized browser controls
+        run: |
+          candidate=/tmp/nova-a03b03.py
+          python GENESIS/tests/test_combined_identity.py "$candidate" --chromium
+          python GENESIS/tests/test_outcomes62.py "$candidate" --chromium
+          python GENESIS/tests/test_observer_mobile.py "$candidate" --screenshots observer-screens
+          python - "$candidate" <<'PY'
+          from pathlib import Path
+          import sys
+          path=Path(sys.argv[1])
+          sys.path.insert(0,'GENESIS/prototypes/village-062/A03')
+          import test_village
+          test_village.build=path.read_bytes
+          sys.argv=['test_village.py','--chromium','--screens','observer-screens/a03']
+          test_village.main()
+          PY
+      - name: Save synthetic screenshots if the mobile test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis062-observer-debug
+          path: observer-screens
+          if-no-files-found: ignore
