@@ -163,9 +163,38 @@ with tempfile.TemporaryDirectory() as d:
                     assert change.value.ok, change.value.status
                     expect(page.locator('#aiActivity61')).to_have_text('Gemma выключена')
                     expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
+                    expect(page.locator('#aiDiagnostics61 a[href="/ai-audit"]')).to_be_visible()
+                    expect(page.locator('#aiDiagnostics61 a[href="/report"]')).to_be_visible()
+                    page.locator('#aiDiagnostics61 summary').filter(has_text='Тесты в отдельном мире').click()
+                    expect(page.get_by_role('link',name='Открыть результат теста')).to_have_attribute('href','/test')
+                    technical='180 · Gemma · технический ответ без события'
+                    built='2 · По плану · Савр — Строить · Дом готов (план №1 · строительство)'
+                    update(log=[technical,built,'Открытие · Горы · найдено 3','Ночь: волков замечено 2',
+                               'День 4 · Семья ждёт ребёнка · Лина и Савр'])
+                    page.locator('[data-tab=mind]').tap()
+                    overview=page.locator('#journal61-events')
+                    expect(overview).to_contain_text('Новый дом готов')
+                    expect(overview).to_contain_text('Горы')
+                    expect(overview).to_contain_text('У поселения замечены волки')
+                    expect(overview.locator('.j61-date')).to_have_text(['Без указанного дня','День 4'])
+                    expect(overview).not_to_contain_text(technical)
+                    expect(page.locator('#journal61-all')).not_to_have_attribute('open','')
+                    expect(page.locator('#journal61-mind')).not_to_have_attribute('open','')
+                    if screens:page.screenshot(path=str(screens/f'journal-{width}.png'))
+                    page.locator('#journal61-all > summary').tap()
+                    expect(page.locator('#log')).to_contain_text(technical)
+                    expect(page.locator('#log')).to_contain_text(built)
+                    page.locator('#filter').select_option('important')
+                    expect(page.locator('#log')).not_to_contain_text(technical)
+                    expect(page.locator('#log')).to_contain_text(built)
+                    page.locator('#journal61-mind > summary').tap()
+                    expect(page.locator('#journal61-mind a[href="/mind"]')).to_be_visible()
+                    for export in ('/mind','/report','/ai-audit','/test'):
+                        result=page.request.get(url+export)
+                        assert result.ok and result.headers['content-type'].startswith('text/plain'), (export,result.status)
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI and HTTP controls passed')
+                    print(f'{width}x{height}: stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
