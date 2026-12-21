@@ -3167,7 +3167,23 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #quick_speed{min-width:0;width:100%;padding:4px 6px;text-align:center;font-weight:700;color:#f5dda2;background:#1b372f}
 #society{margin:5px 0 12px}
 #society p{margin:5px 0}
-.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
+</style><style>
+.workai61{overflow-wrap:anywhere}.workai61 .waHead61{padding:9px 2px 6px}.workai61 .waHead61 small{color:#ddb974;font-size:10px;letter-spacing:.16em;font-weight:700}
+.workai61 .waHead61 h2{font:600 23px Georgia,serif;color:#f7e9cb;margin:3px 0 5px!important}
+.workai61 .waCard61,.workai61#pane-ai #master{border:1px solid #486355;border-radius:12px;background:#1b342b;padding:10px 12px;margin:0 0 7px}
+.workai61 .waCard61 b{color:#efd09a}.workai61 .waCard61 p,.workai61 .waLine61 p{margin:3px 0;font-size:13px;color:#d1dfd3}
+.workai61 #master .waResult61{padding:7px 9px;margin:8px 0;border-left:2px solid #8fbba1;background:#172e26;color:#c2e5cf}
+.workai61 .waMeta61{color:#b7ccbf;font-size:12px}.workai61 .waFold61{border:1px solid #3a584a;border-radius:10px;padding:7px 9px;margin:7px 0;background:#162a24}
+.workai61 .waFold61 > summary{min-height:33px;cursor:pointer;list-style:none;justify-content:flex-start;gap:7px;font-weight:650}
+.workai61 .waFold61 > summary::-webkit-details-marker{display:none}.workai61 .waFold61 > summary > span{flex:1}
+.workai61 .waFold61 > summary::after{content:'+';color:#ead095;font-size:17px}.workai61 .waFold61[open] > summary::after{content:'−'}
+.workai61 .waFold61 i{display:inline-block;width:18px;color:#dfbd80;font-style:normal}.workai61 .waFold61 > div{margin-top:4px}
+.workai61 .waLine61{padding:7px 3px;border-bottom:1px solid #365346}.workai61 .waLine61:last-child{border-bottom:0}.workai61 .waLine61 b{color:#f0d39f;font-weight:650}
+.workai61 .waNew61{color:#b9dfbc;background:#2b4938;border-radius:6px;padding:2px 5px;font-size:11px;white-space:nowrap}
+.workai61 .waButtons61{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:7px 0}.workai61 .waButtons61 button{min-height:36px}
+.workai61 #origin53,.workai61 #sync53{display:block;color:#aecdba}.workai61 #cdiag{color:#d5be8e}
+.workai61 #roster > div{padding:6px 2px}.workai61 .waBadge61{padding:2px 6px;border:1px solid #8f774b;border-radius:6px;color:#f1d59b}
+</style><style>.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
 #observer60-open{order:3;flex:none;align-self:stretch;text-align:left;min-height:36px;margin:0 2px;padding:4px 9px;border-color:#776545;background:linear-gradient(110deg,#213c32,#1b3028);color:#ffe4a8;font-size:12px;font-weight:650}
 #observer60-open::after{content:'›';float:right;font-size:16px}
 #pane-world:fullscreen #observer60-open,#pane-world.map-focus #observer60-open{display:none}
@@ -3186,14 +3202,32 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #observer60 .ob60-row small{font-size:12px;color:#c6d4c9}
 #observer60 .ob60-live{color:#b3dec0}#observer60 .ob60-wait{color:#f1cf88}
 #observer60 #observer60-residents{max-height:34dvh;overflow:auto;scrollbar-width:thin}
+</style><style>
+/* Dedicated, non-stretched camera only for «Экран». */
+#screen61-bar{display:none}
+#pane-world:is(:fullscreen,.map-focus){padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);gap:0}
+#pane-world:is(:fullscreen,.map-focus) section{gap:0}
+#pane-world:is(:fullscreen,.map-focus) #screen61-bar{order:0;flex:none;display:flex;align-items:center;min-width:0;gap:4px;min-height:36px;padding:3px 8px;background:#10251d;color:#f2e4b0;font-size:11px;font-variant-numeric:tabular-nums}
+#screen61-time{font-weight:800;white-space:nowrap}
+#screen61-world{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap{height:auto;max-height:none;min-height:0;flex:1;margin:0;border:0;border-radius:0;overflow:auto;align-items:flex-start;justify-content:flex-start;touch-action:pan-x pan-y;scrollbar-width:none}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap::-webkit-scrollbar{display:none}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap.screen61-overview{align-items:safe center;justify-content:safe center}
+#pane-world:is(:fullscreen,.map-focus) #map{object-fit:fill;touch-action:pan-x pan-y}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow{order:5;display:grid;grid-template-columns:.53fr .53fr 1.45fr 1fr 1fr .83fr;gap:4px;padding:4px 5px 5px;margin:0;background:#10251d}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow :is(button,select){font-size:12px;min-height:42px;min-width:0;margin:0;padding:3px 2px;white-space:nowrap}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow :is(#recoverMap,#soundquick){display:none}
+#screen61-pause,#screen61-speed{display:none}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow :is(#screen61-pause,#screen61-speed){display:block}
+#pane-world:is(:fullscreen,.map-focus) #full{color:#ffe4a8;border-color:#8c7951}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
-<div class="pane" id="pane-world"><section><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
+<div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
 <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
 <div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Поселение · обзор</button><div id="stats"></div></div></section>
 <div id="quick"></div>
 
-<button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></div>
+</div>
 <div class="pane" id="pane-people" hidden>
 <div class="line"><h2>Жители</h2><small id="population_summary"></small></div>
 <div id="peoplefilters"><div class="people-search"><input id="peoplequery" type="search" autocomplete="off" placeholder="Имя или профессия" aria-label="Поиск жителей"><select id="peoplesort" aria-label="Сортировка жителей"><option value="default">По списку</option><option value="name">По имени</option><option value="age">По возрасту</option><option value="health">По здоровью</option><option value="role">По профессии</option></select></div>
@@ -3205,15 +3239,32 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <details class="group residentgroup" id="eldergroup" open><summary id="eldercount">Старшие 65+</summary><div id="elders"></div></details>
 <details class="group" id="familygroup"><summary id="familycount">Семьи и связи</summary><div id="familytree"></div></details>
 <details class="group" id="memorial58"><summary id="memtitle58">Память поселения</summary><div id="dead58"></div></details><details class="group" id="generationgroup"><summary>Поколения и рождаемость</summary><p id="population_reason"></p><div id="families59"></div></details>
-</div><div class="pane" id="pane-work" hidden><h2>План Нова</h2><section class="craft58" id="route59"></section><h2>Мастерская</h2><section class="craft58"><b id="chain58"></b><p id="ideas58"></p><details><summary>Книга ресурсов и склад</summary><div id="db58"></div></details><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section><h2>Текущие работы</h2><div id="work"></div><details open><summary>Общество и обучение</summary><div id="society"></div></details></div>
-<div class="pane" id="pane-ai" hidden>
-<div id="goalcard"><h2>Текущая цель</h2><p id="goal"></p><p id="civic"></p></div>
-<h2>Связь с Gemma</h2><p id="sync53" style="color:#f3d79f"></p><small id="origin53" style="overflow-wrap:anywhere"></small><p id="gemmastatus" role="status">Проверяю сервер…</p><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><h3>Лаборатория</h3><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54"  style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a><p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал Gemma</a> · <a href="/report" target="_blank">Отчёт</a><details><summary>Архив молитв до v0.47</summary><div id="prayerlog"></div></details>
-<h2>Кукловод · Gemma</h2><section id="master"></section><details><summary>Цели и дневник правителя</summary><div id="diary49"></div></details><p id="cycleinfo"></p><div id="roster"></div>
-<details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
+</div><div class="pane workai61" id="pane-work" hidden>
+<div class="waHead61"><small>ПОСЕЛЕНИЕ</small><h2>Работы сейчас</h2></div>
+<div id="work"></div>
+<details class="waFold61"><summary><span><i aria-hidden="true">⌑</i> Строительство</span><small id="buildMeta61"></small></summary><div id="buildDetails61"></div><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p></details></details>
+<details class="waFold61"><summary><span><i aria-hidden="true">⚒</i> Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Книга ресурсов и склад</summary><div id="db58"></div></details><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
+<details class="waFold61"><summary><span><i aria-hidden="true">✧</i> Открытия</span><small id="discoverMeta61"></small></summary><div id="discover61"></div><p id="ideas58"></p></details>
+<details class="waFold61"><summary><span>Поручения жителям</span></summary><div id="supply61"></div></details>
+<details class="waFold61"><summary><span>Общество и обучение</span></summary><div id="society"></div></details></div>
+<div class="pane workai61" id="pane-ai" hidden>
+<div class="waHead61"><small>ВНУТРЕННИЙ ГОЛОС</small><h2>Gemma</h2></div>
+<section class="waCard61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="sync53"></small></section>
+<section id="master" aria-label="Решение Gemma"></section>
+<details class="waFold61"><summary><span>Поручения и действия жителей</span></summary><p id="cycleinfo"></p><div id="roster"></div></details>
+<details class="waFold61"><summary><span>Дела поселения</span></summary><div id="goalcard"><p id="goal"></p><p id="civic"></p></div></details>
+<details class="waFold61"><summary><span>Цели и дневник правителя</span></summary><div id="diary49"></div></details>
+<details class="waFold61"><summary><span>Дерево технологий</span></summary><div id="technologies"></div></details>
+<details class="waFold61"><summary><span>История проектов и решений</span></summary><div id="architect"></div></details>
+<details class="waFold61" id="aiDiagnostics61"><summary><span>Диагностика и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
+<p id="cdiag"></p><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
+<div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
+<details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
+<p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал Gemma</a> · <a href="/report" target="_blank">Отчёт</a>
 <details><summary>Стратегия развития</summary><label for="archprofile">Общая стратегия поселения</label><textarea id="archprofile" maxlength="500"></textarea><button id="archsave">Сохранить стратегию</button></details>
-<details><summary>Диагностика плана</summary><p id="cdiag"></p><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></details>
-<details open><summary>Дерево технологий</summary><div id="technologies"></div></details><details><summary>История проектов и решений</summary><div id="architect"></div></details></div>
+<details><summary>Архив молитв до v0.47</summary><div id="prayerlog"></div></details>
+<details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
+</details></div>
 <div class="pane" id="pane-mind" hidden>
 <div class="line"><h2>Журнал сознания</h2><a href="/mind" target="_blank">Текст ↗</a></div>
 <section id="overview51" class="mindentry"></section>
@@ -3888,11 +3939,78 @@ function renderObserver60(s){
 $('observer60-open').onclick=()=>{$('observer60').showModal();if(state)renderObserver60(state)};
 $('observer60-close').onclick=()=>$('observer60').close();
 
+const material61={wood:'брёвна',boards:'доски',iron:'железо'};
+function roleLabel61(p){
+ if(p.age<7)return 'Ребёнок';
+ if(p.age<16)return 'Ученик';
+ return p.specialty&&p.specialty.toLowerCase()!==p.role.toLowerCase()?p.role+' · '+p.specialty:p.role;
+}
+function workLine61(title,detail){
+ const row=el('div','','waLine61');row.append(el('b',title));if(detail)row.append(el('p',detail));return row;
+}
+function renderAIPanel61(s){
+ const g=s.gemma,plan=s.director;
+ const modes={thinking:'Gemma генерирует',testing:'Проверка в отдельном мире',disabled:'Gemma выключена',offline:'Gemma недоступна',retry:'Ожидание следующей попытки',checking:'Проверка связи',ready:g.generated&&!g.generation_error?'Связь и генерация подтверждены':'Сервер отвечает'};
+ $('aiActivity61').textContent=modes[g.status]||'Статус Gemma';
+ const statusText=g.message+(g.probe?' · '+g.probe:'');
+ if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
+ const box=$('master'),detailsOpen=box.querySelector('details')?.open;
+ box.replaceChildren();
+ if(plan){
+  box.append(el('small',s.live?'ПРИНЯТЫЙ ПЛАН':'ПОСЛЕДНИЙ ПЛАН · НЕ АКТИВЕН','waMeta61'),el('p','№'+plan.id+' · '+plan.focus));
+  const summary=Object.entries(plan.effects||{}).filter(([,v])=>v!==0).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(', ');
+  box.append(el('p',summary?'Результат · '+summary:'Подтверждённых изменений пока нет','waResult61'));
+  if(plan.proposed&&plan.proposed!==plan.focus)box.append(el('small','Изначально Gemma предложила: '+plan.proposed));
+  if(plan.reason)box.append(el('p','Причина плана · '+plan.reason));
+  if(s.live&&s.queue59.length)box.append(el('p','Дальше · '+s.queue59.join(' → ')));
+  if(plan.guide)box.append(el('p','Наставление · '+plan.guide));
+  const detail=el('details','');detail.open=!!detailsOpen;detail.append(el('summary','Подробности плана'));
+  for(const value of [plan.project,plan.site?'Стройка · '+plan.site:'',plan.vision?'Курс · '+plan.vision:'',plan.check?'Проверка · '+plan.check:'',plan.arrival,s.score50,s.sites_text50,plan.fixes?.length?'Поправки правил · '+plan.fixes.join(' / '):'',s.reviews[0]?'Предыдущий план · '+s.reviews[0]:''])if(value)detail.append(el('p',value));
+  box.append(detail);
+ }else{
+  box.append(el('b','Принятого плана пока нет'),el('p','До первого принятого ответа поселение действует по правилам.'));
+ }
+ $('cycleinfo').textContent=(s.live?'План действует':'Действуют правила')+' · '+s.council_status;
+ $('roster').replaceChildren(...s.people.map(p=>workLine61(p.name+' · '+roleLabel61(p),(p.current_order?'Поручение: '+p.current_order+' · ':'')+(p.outcome||p.action||''))));
+}
+function renderWorks61(s,site,siteName){
+ const construction=[],crafts=[],exploration=[];
+ const boardsStatus=s.boards?'Доски на складе: '+s.boards:'На складе нет досок';
+ if(s.damage)construction.push(job('Ремонт ограды',Math.max(0,4-s.damage),4,'Повреждений: '+s.damage,boardsStatus));
+ if(!s.done||s.expand)construction.push(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Строительство · каркас готов':'Каркас ещё не готов',s.frame58?boardsStatus:s.brief58));
+ if(site)construction.push(job(siteName,site.progress,site.cost,'Строительство',boardsStatus));
+ if(s.done&&s.defense&&s.fence<16)construction.push(job('Ограда',s.fence,16,'Строительство',boardsStatus));
+ if(s.done&&s.defense&&!s.gate&&s.fence===16)construction.push(job('Ворота',s.gate58||0,4,'Строительство',boardsStatus));
+ for(const project of s.projects.filter(p=>!p.done&&!p.archived)){
+   const stop=s.survival_active&&['пополнить запасы еды','забота о здоровье','расширить жильё','ремонт и защита'].includes(s.survival_goal);
+   const missing=Math.max(0,project.cost-(s[project.material]||0));
+   crafts.push(job(project.item,project.progress||0,3,s.people.find(p=>p.id===project.id)?.name||'Нет исполнителя',stop?'Пауза: выживание':project.progress?'В работе':missing?'Не хватает: '+(material61[project.material]||project.material)+' ×'+missing:'Материалы доступны'));
+ }
+ if(s.expedition)exploration.push(workLine61('Экспедиция · '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]||s.expedition.region),(s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя')+' · '+(s.expedition.stage==='back'?'Возвращается':'Исследует')));
+ const active=[...construction,...crafts,...exploration];
+ const head=el('section','','waCard61');
+ if(s.live&&s.queue59.length)head.append(el('b','Шаг плана · '+s.queue59[0]));
+ else head.append(el('b',active.length?'В работе · '+active.length:'Нет активных проектов'));
+ if(s.last59)head.append(el('p','Последний итог · '+s.last59));
+ const blocks=s.people.filter(p=>p.age>=16&&p.plan&&/^(Жду |Каркас · )/.test(p.plan));
+ if(blocks.length)head.append(el('p',blocks.map(p=>p.name+': '+p.plan).join(' · ')));
+ $('work').replaceChildren(head,...active.slice(0,3));
+ $('buildMeta61').textContent=construction.length?String(construction.length):'';
+ $('buildDetails61').replaceChildren(...(construction.length?construction.map(n=>n.cloneNode(true)):[el('p','Нет активных строительных проектов','waMeta61')]),el('small','Домов: '+s.houses+' · улучшено этажей: '+s.community_stats.upgrades+(s.school?' · школа готова':'')));
+ $('craftMeta61').textContent=crafts.length?String(crafts.length):'';
+ const box=$('craftJobs61');box.replaceChildren(el('p','Руда: '+s.ore+' · железо: '+s.iron,'waMeta61'),...crafts.map(n=>n.cloneNode(true)));
+ const found=Object.entries(s.known58).filter(([,v])=>v&&Number.isFinite(v.day)).sort((a,b)=>b[1].day-a[1].day);
+ const today=found.filter(([,v])=>v.day===s.day+1).length;
+ $('discoverMeta61').replaceChildren(today?el('span','Сегодня: '+today,'waNew61'):el('span',found.length?String(found.length):''));
+ $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),...found.slice(0,8).map(([name,v])=>workLine61(name,(v.name?v.name+' · ':'')+'День '+v.day)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
+ const guesses=Object.keys(s.ideas58).filter(k=>!s.known58[k]);
+ $('ideas58').textContent=guesses.length?'Гипотезы · '+guesses.join(', '):'';
+ $('supply61').replaceChildren(...s.people.filter(p=>p.age>=16).map(p=>workLine61(p.name+' · '+roleLabel61(p),p.plan||p.action||'Ожидает')));
+}
+
 function render(s){
  $('families59').replaceChildren(...s.families59.map(x=>el('p',x)));
- $('route59').textContent=s.steps59;
  $('chain58').textContent=s.brief58;
- $('ideas58').textContent=Object.keys(s.ideas58).map(k=>k+' · '+(s.known58[k]?'открыто':'гипотеза')+' · '+s.ideas58[k].tool).join(' / ');
  const k58=JSON.stringify(s.db58);
  if(k58!==dbKey58){dbKey58=k58;$('db58').replaceChildren(...s.db58.map(t=>el('p',t)))}
  const tomb=JSON.stringify(s.dead.map(p=>[p.id,p.death_day]));
@@ -3902,31 +4020,16 @@ function render(s){
 
  renderMind(s);
  state=s;
+ renderScreen61(s);
  renderObserver60(s);
  updateAudio(s);
  if(!$('agentprofile').dataset.loaded){$('agentprofile').value=s.council_profiles[$('agent').value];$('agentprofile').dataset.loaded='1'}
- const plan=s.director;
- $('master').replaceChildren(el('b',plan?'№'+plan.id+' · '+plan.focus+(plan.proposed!==plan.focus?' (Gemma предложила «'+plan.proposed+'»)':''):'Общий план'),el('p',plan?(plan.proposed!==plan.focus?'До проверки · ':'')+plan.reason:'Запусти мир с включённой Gemma. До получения плана работают правила.'));
- if(plan){
- $('master').append(el('p','Курс · '+plan.vision),el('p','Проверка · '+plan.check));
- $('master').append(el('p','Итог поручений · '+(Object.entries(plan.effects).map(([k,v])=>k+' +'+v).join(', ')||'ждём результатов')));
- $('master').append(el('p',s.score50));
- if(plan.guide)$('master').append(el('p','Наставление · '+plan.guide));
- if(plan.site)$('master').append(el('p','План строительства · '+plan.site));
- if(plan.fixes.length)$('master').append(el('p','Проверка правил · '+plan.fixes.join(' / ')));
- if(s.reviews.length)$('master').append(el('small','Предыдущий план · '+s.reviews[0]));
- }
- if(plan)$('master').append(el('p',plan.project+' · '+plan.hits+' действий по плану'),el('small',plan.arrival||''));
-  $('diary49').replaceChildren(...s.goals_view.map(v=>el('p',v)),...s.diary49.slice(0,8).map(v=>el('p',v)));
- $('master').append(el('p',s.sites_text50));
- $('master').append(el('small','Нехватка специалистов · '+(s.gaps50.join(', ')||'нет')+' · Простой · '+(s.idle50.join(', ')||'нет')));
- $('master').append(el('p','Запасы и цель · еда '+s.food+'/'+s.reserve50.food+' · брёвна '+s.wood+'/'+s.reserve50.wood+' · доски '+s.boards+'/'+s.reserve50.boards));
- $('cycleinfo').textContent=(s.live?'План действует':'Действуют правила')+' · '+s.council_status;
- $('roster').replaceChildren(...s.people.map(p=>{const node=el('div','');node.append(el('b',p.name+' · '+(p.current_order||'По ситуации')),el('small',p.outcome||p.action));return node}));
- $('gemmastatus').textContent=s.gemma.message+' · порт 8090'+(s.gemma.probe?' · '+s.gemma.probe:'');
+ renderAIPanel61(s);
+ $('diary49').replaceChildren(...s.goals_view.map(v=>el('p',v)),...s.diary49.slice(0,8).map(v=>el('p',v)));
  $('test54').disabled=s.testing54;
  for(const id of ['suite60','copy60'])$(id).disabled=s.testing54;
  $('test54').textContent=s.testing54?'Идёт тест…':'Тест Gemma · 4 жителя';$('out54').textContent=s.lab54;
+ $('testBadge61').hidden=!s.testing54;
  $('aistats').textContent='Прямые поручения за всё время · '+s.counts49.assigned+' из '+s.counts49.work+' · Быт и ожидание · '+s.counts49.life+' · Запросов с учётом старого мира · '+s.ai_stats.requests;
  $('prayerlog').replaceChildren(...s.prayers.slice(-15).reverse().map(p=>{const d=el('div','','jobcard');d.append(el('b',p.name+' · день '+p.day),el('p',(p.request||'Старая запись')+' · '+(p.decision||'')),el('p',p.error?'Не применено: '+p.error:p.advice||p.goal||''));if(p.after)d.append(el('p','Было: '+(p.before||'—')),el('p','Стало: '+p.after));return d}));
  $('gemmatoggle').textContent=s.gemma.enabled?'Временно только правила':'Вернуть Gemma';
@@ -3962,6 +4065,7 @@ function render(s){
  $('start').disabled=s.running||s.busy&&!s.running;$('stop').disabled=!s.running;$('step').disabled=s.busy||s.running;
  $('ask').disabled=s.request||s.done;
  $('ask').hidden=s.done;
+ $('manualRequest61').hidden=s.done;
  $('reply').textContent=!s.done&&s.reply?'Лесопилка — «'+s.reply+'»':'';
  const total=Math.floor(s.hour*60), stamp=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
  let status='День '+(s.day+1)+' · '+stamp+' · '+(s.waiting_clock53?'Часы ждут окончания плана':s.running?'Мир живёт':'Пауза')+(s.gemma.status==='thinking'?' · Gemma думает':'');
@@ -3969,12 +4073,7 @@ function render(s){
  $('status').textContent=s.error||status+' · '+s.council_status;
  profiles(s);
  const rows=s.projects.map(d=>{let b=el('div','');b.style.cssText='padding:10px;border-bottom:1px solid #476556';let p=s.people.find(p=>p.id===d.id);let progress=d.archived?(d.progress||0):d.done?3:d.progress||0;let reason=d.archived?'Архив · без активного эффекта':d.done?'Готово · '+(d.benefit||'Без эффекта'):progress?'В работе':s[d.material]<d.cost?'Ожидает материалы':'Готов к работе';b.append(el('b',d.item+' · '+progress+'/3'),el('p',(p?.name||'Нет исполнителя')+' · '+d.profession),el('p',d.task),el('small',reason+' · '+d.cost+' '+(({wood:'брёвна',boards:'доски',iron:'железо'}[d.material]||d.material))));return b});
- const jobs=s.projects.filter(d=>!d.done).map(d=>job(d.item,d.progress||0,3,s.people.find(p=>p.id===d.id)?.name||'Нет исполнителя',s.survival_active&&['пополнить запасы еды','забота о здоровье','расширить жильё','ремонт и защита'].includes(s.survival_goal)?'Пауза: выживание':d.progress?'В работе':s[d.material]<d.cost?'Не хватает материалов':'Материалы доступны'));
- if(d)jobs.unshift(job(cname,d.progress,d.cost,'Строители',s.boards?'Доски доступны':'Ожидает доски'));
- if(s.expand||!s.done)jobs.unshift(job('Дом № '+(s.houses+1),s.progress,12,'Строительство',s.boards?'Доски доступны':'Ожидает доски'));
- if(s.damage)jobs.unshift(job('Ремонт ограждения',Math.max(0,4-s.damage),4,'Повреждения: '+s.damage,s.boards?'Доски доступны':'Ожидает доски'));
- if(s.expedition)jobs.unshift(job('Экспедиция: '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]),(s.expedition.stage==='back'?1:0),2,s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя',s.expedition.stage==='back'?'Возвращается':'Исследует'));
- $('work').replaceChildren(el('p','Руда: '+s.ore+' · Железо: '+s.iron+' · Знания: '+s.knowledge+' · Открыто мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4'),...(jobs.length?jobs:[el('p','Нет активных проектов','muted')]),el('h2','Снабжение'),...s.people.filter(p=>p.age>=16).map(p=>el('p',p.name+' · '+(p.plan||p.action||'Ожидает'))),el('h2','Завершено · '+s.projects.filter(d=>d.done&&!d.archived).length+' · Этажей улучшено: '+stats.upgrades+(s.school?' · Школа готова':'')));
+ renderWorks61(s,d,cname);
  $('goal').textContent=!s.people.length?'Поселение вымерло':s.survival_active?'Выживание: '+s.survival_goal+' · '+s.demography.explanation+' · '+s.demography.reason:s.damage?'Ремонт ограждения · повреждений '+s.damage+'/4':s.expand||!s.done?'Построить дом':current?current.item:s.fence<16?'Достроить забор · '+s.fence+'/16':!s.gate?'Построить ворота':s.expedition?(s.regions[s.expedition.region].found?'Добывать ресурсы':'Исследовать новые земли'):(s.iron<2?'Развивать добычу железа':s.boards<4?'Пополнить запас досок':'Развивать ремёсла');
  const tech=s.technologies||[], branches=[...new Set(tech.map(x=>x.branch))];
  const tk=JSON.stringify(tech);if(!$('pane-ai').hidden&&tk!==techTreeKey){techTreeKey=tk;
@@ -4022,30 +4121,93 @@ $('quick_speed').onchange=()=>act('speed',{speed:Number($('quick_speed').value)}
 $('gemmatoggle').onclick=()=>{if(state)act('gemma',{enabled:!state.gemma.enabled})};
 $('save').onclick=()=>act('profile',{id:editing,profile:$('profile').value,style:$('style').value});
 for(const a of ['start','stop','step','ask'])$(a).onclick=()=>act(a);
-let zoom=1,fitQueued=false;
+let zoom=1,fitQueued=false,screen61=false,screen61Overview=false,screen61Zoom=1,screen61Center=null,screen61Original=[0,0];
+function map61Geometry(w,h,focus,overview,z){
+ // One scale for both axes. Cover is for portrait focus, contain remains available.
+ const base=focus&&!overview?Math.max(w/600,h/680):Math.min(w/600,h/680);
+ const scale=base*z;
+ return [Math.max(1,Math.round(600*scale)),Math.max(1,Math.round(680*scale))];
+}
 function fitMap(){
  const wrap=$('mapwrap'),canvas=$('map'),w=wrap.clientWidth,h=wrap.clientHeight;
  if(!w||!h)return;
- const base=Math.min(w,h*600/680);
- const width=Math.max(1,Math.floor(base*zoom)),height=Math.max(1,Math.floor(width*680/600));
+ const oldW=canvas.offsetWidth,oldH=canvas.offsetHeight;
+ const prior=screen61&&!screen61Overview&&oldW&&oldH?
+  [(wrap.scrollLeft+w/2)/oldW,(wrap.scrollTop+h/2)/oldH]:null;
+ // Keep the original fit/rounding in the ordinary map.
+ let width,height;
+ if(screen61)[width,height]=map61Geometry(w,h,true,screen61Overview,screen61Zoom);
+ else{
+  const base=Math.min(w,h*600/680);
+  width=Math.max(1,Math.floor(base*zoom));height=Math.max(1,Math.floor(width*680/600));
+ }
+ const changed=canvas.style.width!==width+'px'||canvas.style.height!==height+'px';
  if(canvas.style.width!==width+'px')canvas.style.width=width+'px';
  if(canvas.style.height!==height+'px')canvas.style.height=height+'px';
+ if(screen61){
+  const center=screen61Center||(changed?prior:null);
+  if(screen61Overview)wrap.scrollTo(0,0);
+  else if(center)wrap.scrollTo(Math.max(0,center[0]*width-w/2),Math.max(0,center[1]*height-h/2));
+ }
+ screen61Center=null;
 }
 function requestFit(){if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;fitMap()})}
-function setZoom(v){zoom=Math.max(1,Math.min(3,v));fitMap()}
+function setZoom(v){if(screen61){if(screen61Overview)return;screen61Zoom=Math.max(1,Math.min(3,v))}else zoom=Math.max(1,Math.min(3,v));fitMap()}
 new ResizeObserver(requestFit).observe($('mapwrap'));
 window.addEventListener('resize',requestFit);requestFit();
 $('map').onclick=e=>{const r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*680/r.height;let q=mapPeople.reduce((a,b)=>Math.hypot(b.x-x,b.y-7-y)<Math.hypot(a.x-x,a.y-7-y)?b:a,{x:1e6,y:1e6});if(Math.hypot(q.x-x,q.y-7-y)<18&&q.p){editById(q.p.id);return}let h=homeSlots.findIndex(([a,b],i)=>i<state.houses&&Math.abs(a-x)<43&&y>b-75&&y<b+20);if(h>=0){let pp=state.people.filter(p=>p.home===h);$('housetitle').textContent='Дом '+(h+1)+' · '+pp.length+'/'+(state.house_levels[h]===2?6:4)+' · '+state.house_levels[h]+' эт.';$('housepeople').replaceChildren(...pp.map(p=>el('p',p.name+' · '+p.age+' лет · '+(p.caregiver?'Присмотр за детьми':p.action))));$('houseinfo').showModal()}};
-function focusLabel(){let focus=!!document.fullscreenElement||$('pane-world').classList.contains('map-focus');$('full').textContent=focus?'Выйти':'Экран';requestFit()}
+function renderScreen61(s){
+ if(!screen61)return;
+ const stamp=String(Math.floor(s.hour)).padStart(2,'0')+':'+String(Math.floor(s.hour%1*60)).padStart(2,'0');
+ const active=s.active&&s.people[s.active.i];
+ $('screen61-time').textContent=stamp+(s.waiting_clock53?' · план':s.running?'':' · пауза');
+ $('screen61-world').textContent='Жителей '+s.people.length+' · '+(!s.done||s.expand?'стройка '+s.progress+'/12':'домов '+s.houses)+(active?' · '+active.name+': '+s.active.label:'');
+ $('screen61-pause').textContent=s.running?'Пауза':'Пуск';
+ $('screen61-pause').disabled=s.busy&&!s.running;
+ if(document.activeElement!==$('screen61-speed'))$('screen61-speed').value=String(s.auto51?0:s.speed);
+}
+function screen61Switch(overview){
+ screen61Overview=overview;screen61Zoom=1;screen61Center=[.53,.40];
+ $('mapwrap').classList.toggle('screen61-overview',overview);
+ $('resetzoom').textContent=overview?'К поселению':'Вся карта';
+ $('plus').disabled=$('minus').disabled=overview;
+ requestFit();
+}
+function focusLabel(){
+ const pane=$('pane-world'),focus=document.fullscreenElement===pane||pane.classList.contains('map-focus');
+ const wrap=$('mapwrap');
+ if(focus!==screen61){
+  if(focus){screen61Original=[wrap.scrollLeft,wrap.scrollTop];screen61=true;screen61Switch(false)}
+  else{
+   screen61=false;screen61Overview=false;screen61Center=null;wrap.classList.remove('screen61-overview');
+   $('resetzoom').textContent='Обзор';$('plus').disabled=$('minus').disabled=false;
+   requestAnimationFrame(()=>{fitMap();wrap.scrollTo(...screen61Original)});
+  }
+ }
+ $('full').textContent=focus?'Выйти':'Экран';
+ if(state)renderScreen61(state);
+ requestFit();
+}
 document.addEventListener('fullscreenchange',focusLabel);
+document.addEventListener('keydown',e=>{
+ const pane=$('pane-world');
+ if(e.key==='Escape'&&pane.classList.contains('map-focus')&&!document.querySelector('dialog[open]')){
+  pane.classList.remove('map-focus');focusLabel();
+ }
+});
 $('full').onclick=async()=>{
  const pane=$('pane-world');
  if(pane.classList.contains('map-focus')){pane.classList.remove('map-focus');focusLabel();return}
- try{if(document.fullscreenElement)await document.exitFullscreen();else await pane.requestFullscreen()}
- catch(e){pane.classList.add('map-focus')}
+ if(document.fullscreenElement===pane){await document.exitFullscreen();focusLabel();return}
+ try{await pane.requestFullscreen()}catch(e){pane.classList.add('map-focus')}
  focusLabel()
 };
-$('plus').onclick=()=>setZoom(zoom+.5);$('minus').onclick=()=>setZoom(zoom-.5);$('resetzoom').onclick=()=>{setZoom(1);$('mapwrap').scrollTo(0,0)};
+$('screen61-pause').onclick=()=>{if(state)act(state.running?'stop':'start')};
+$('screen61-speed').innerHTML=$('quick_speed').innerHTML;
+$('screen61-speed').onchange=()=>act('speed',{speed:Number($('screen61-speed').value)});
+$('plus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)+.5);
+$('minus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)-.5);
+$('resetzoom').onclick=()=>{if(screen61)screen61Switch(!screen61Overview);else{setZoom(1);$('mapwrap').scrollTo(0,0)}};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const p of document.querySelectorAll('.pane'))p.hidden=p.id!=='pane-'+b.dataset.tab;for(const t of document.querySelectorAll('[data-tab]'))t.setAttribute('aria-selected',String(t===b));$('pane-'+b.dataset.tab).scrollTop=0;if(b.dataset.tab==='mind'&&state)renderMind(state);if(b.dataset.tab==='people'&&state)profiles(state);requestFit()};
 $('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{previousLog=null;if(state)render(state)};
 $('archsave').onclick=()=>act('strategy',{profile:$('archprofile').value});
