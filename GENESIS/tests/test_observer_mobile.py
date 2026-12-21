@@ -29,6 +29,17 @@ def update(**values):
 def visible_in_pane(page,pane,selector):
     return page.locator(selector).evaluate('el => {const r=el.getBoundingClientRect(), p=el.closest(".pane").getBoundingClientRect();return r.top>=p.top && r.bottom<=p.bottom}')
 
+def panel_layout(page,pane,rows):
+    return page.locator(pane).evaluate("""(panel, rows) => {
+      const p=panel.getBoundingClientRect();
+      const cards=[...panel.querySelectorAll(rows)].map(x=>x.getBoundingClientRect()).filter(x=>x.height);
+      return {visiblePanelPx:Math.round(p.height),scrollContentPx:panel.scrollHeight,
+          firstRowTopPx:cards.length?Math.round(cards[0].top-p.top):null,
+          fullRows:cards.filter(x=>x.top>=p.top&&x.bottom<=p.bottom).length,
+          rowHeightPx:cards.length?Math.round(cards[0].height):null,
+          directDetails:panel.querySelectorAll(':scope > details').length};
+    }""",rows)
+
 with tempfile.TemporaryDirectory() as d:
     g.P=Path(d)/'save.json'; g.AUDIT=Path(d)/'audit.jsonl'
     qa.setUp()
@@ -172,6 +183,7 @@ with tempfile.TemporaryDirectory() as d:
                         g.state_cache_at=0
                     expect(page.locator('#master')).to_contain_text('еда доставлена +5')
                     expect(page.locator('#master')).to_contain_text('Снабжение')
+                    print('LAYOUT',width,'AI',panel_layout(page,'#pane-ai',':scope > section'),flush=True)
                     assert visible_in_pane(page,'ai','.waResult61')
                     if screens:page.screenshot(path=str(screens/f'ai-{width}.png'))
                     page.get_by_text('Подробности плана',exact=True).click()
@@ -232,6 +244,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(cards).to_have_count(20)
                     update(people=residents)
                     expect(cards).to_have_count(21)
+                    print('LAYOUT',width,'RESIDENTS',panel_layout(page,'#pane-people','.person'),flush=True)
                     expect(page.locator('#residentfilters61')).not_to_have_attribute('open','')
                     page.locator('#peoplequery').fill('Проверка 21')
                     expect(cards).to_have_count(1)
