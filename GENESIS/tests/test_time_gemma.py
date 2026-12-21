@@ -159,5 +159,26 @@ class ClockGemma(unittest.TestCase):
                     server.shutdown()
                     ht.join(2.)
 
+
+    def test_manual_to_auto_over_council_budget_no_rewind(self):
+        g.running = True
+        g.clock_ref = 100.
+        g.council_pending = dict(clock53=0., start=100., stage='test', result=queue.Queue())
+        g.s.update(auto51=False, speed=2, clock_hours=5.75)
+        with patch.object(g.time, 'monotonic', return_value=101.):
+            self.assertTrue(g.clock_tick(101.))
+        self.assertAlmostEqual(7.75, g.s['clock_hours'])
+
+        g.s['auto51'] = True
+        for now in (101.1, 101.2, 101.3):
+            self.assertTrue(g.clock_tick(now))
+            self.assertTrue(g.council_clock_held53())
+            self.assertAlmostEqual(7.75, g.s['clock_hours'])
+
+        g.council_pending = None
+        with patch.object(g.time, 'monotonic', return_value=101.8):
+            self.assertTrue(g.clock_tick(101.8))
+        self.assertAlmostEqual(8.25, g.s['clock_hours'])
+
 if __name__=='__main__':
     unittest.main(verbosity=2)
