@@ -1,0 +1,177 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -928,14 +928,34 @@
+     return s['houses']<4 or any(x==1 for x in s['house_levels'])
+ 
+ def need_housing(extra=2):
+-    return can_extend() and (capacity()<len(s['people'])+extra or any(p.get('home') is None for p in s['people']))
++    if not can_extend(): return False
++    if capacity()<len(s['people'])+extra or any(p.get('home') is None for p in s['people']):
++        return True
++    # Spare beds in another household are not a spare bed for this family.
++    for p,q in fertile_pairs():
++        if not family_housing_block(p,q) or birth_block(p,q,ignore_housing=True):
++            continue
++        family={p['id'],q['id']}
++        children=[c for c in s['people'] if c['age']<16 and family.intersection(c['parents'])]
++        if housing_slots([p,q,*children])+1<=6: return True
++    return False
++
++def housing_slots(group):
++    return sum(1+bool(r.get('pregnancy52')) for r in group)
++
++def family_housing_block(p,q):
++    if housing_slots(s['people'])>=min(MAX_PEOPLE,capacity()): return 'Нет свободного места'
++    h=p.get('home')
++    if type(h) is not int or not 0<=h<len(s['house_levels']) or q.get('home')!=h or housing_slots(r for r in s['people'] if r.get('home')==h)>=capacity(h): return 'Нет места в семейном доме'
++    return ''
+ 
+-def birth_block(p,q):
+-    n=len(s['people'])+sum(bool(r.get('pregnancy52')) for r in s['people'])
++def birth_block(p,q, *, ignore_housing=False):
++    n=housing_slots(s['people'])
+     if p.get('pregnancy52'): return 'Беременность уже идёт'
+     if not s['birth_rate']: return 'Новые зачатия на паузе'
+-    if n>=min(MAX_PEOPLE,capacity()): return 'Нет свободного места'
+-    if p.get('home') is None or q.get('home')!=p.get('home') or sum((1+bool(r.get('pregnancy52'))) for r in s['people'] if r.get('home')==p['home'])>=capacity(p['home']): return 'Нет места в семейном доме'
++    if not ignore_housing:
++        block=family_housing_block(p,q)
++        if block: return block
+     if s['food']<max(6,2*n+2): return 'Мало еды на семью'
+     if s['threat'] or (s['damage']>=4 and not s['gate']): return 'Опасно для семьи'
+     if min(p['health'],q['health'])<70: return 'Родителям нужно восстановить здоровье'
+@@ -1088,36 +1108,66 @@
+     s['expedition']=dict(id=p['id'],region=k,stage='out',cargo=0)
+     s['expedition_turn']=s['turn']; note('Исследователь · '+p['name']+' отправляется: '+regions[k][0])
+ 
+-def assign_homes():
+-    # Families share a home; preserve assignments whenever capacity permits.
++def assign_homes(*, housing_waitlist=(), completed_homes=()):
++    # Keep intact households in their own homes; new construction can reunite
++    # eligible split families without displacing unrelated settled residents.
+     people=s['people']; aa=adults(); kids=[p for p in people if p['age']<16]
+     used=[[] for _ in range(s['houses'])]
+-    for p in people: p['_old_home']=p.get('home'); p['home']=None
+-    # Cohabiting couples and their dependent children are allocated together.
++    old={p['id']:p.get('home') for p in people}
++    old={pid:h if type(h) is int and 0<=h<len(used) else None for pid,h in old.items()}
++    occupied=[housing_slots(p for p in people if old[p['id']]==h) for h in range(len(used))]
++    for p in people: p['home']=None
+     byid={p['id']:p for p in aa}
+-    households=[]; assigned=set(); reserved=set()
+-    for p in sorted(aa,key=lambda a:-sum(a['id'] in c['parents'] for c in kids)):
++    households=[]; assigned=set(); nursery=set(); waiting=set(housing_waitlist)
++    for p in sorted(aa,key=lambda a:(-sum(a['id'] in c['parents'] for c in kids),a['id'])):
+         if p['id'] in assigned: continue
+         q=byid.get(p['partner'])
+         family=[p]
+         if q and q['partner']==p['id'] and q['id'] not in assigned: family.append(q)
+         ids={r['id'] for r in family}
+-        family+= [c for c in sorted(kids,key=lambda r:r['age']) if c['id'] not in assigned and ids.intersection(c['parents'])]
++        family.extend(c for c in sorted(kids,key=lambda r:(r['age'],r['id'])) if c['id'] not in assigned and ids.intersection(c['parents']))
+         households.append(family); assigned.update(r['id'] for r in family)
+-    households.sort(key=lambda group:(-sum(r['age']<16 for r in group),-len(group)))
+-    for group in households:
+-        choices=[i for i in range(len(used)) if len(used[i])+len(group)<=capacity(i)]
+-        if not choices: continue
+-        h=min(choices,key=lambda i:(i in reserved,len(used[i])>0,-sum(r['_old_home']==i for r in group),len(used[i])))
++
++    def place(group,h):
+         for r in group: used[h].append(r); r['home']=h
+-        if len(used[h])<capacity(h) and any(r['sex']=='f' and 18<=r['age']<=45 and r['partner'] in {x['id'] for x in group} for r in group):
+-            reserved.add(h)
+-    for r in sorted((r for r in people if r['home'] is None),key=lambda r:(r['age']<16,r['age'])):
+-        choices=[i for i,g in enumerate(used) if len(g)<capacity(i) and (r['age']>=16 or any(a['age']>=16 for a in g))]
++        if housing_slots(used[h])<capacity(h) and any(r['sex']=='f' and 18<=r['age']<=45 and r['partner'] in {x['id'] for x in group} for r in group):
++            nursery.add(h)
++
++    def pending(group):
++        return any(r['id'] in waiting for r in group)
++
++    def prior_home(group):
++        h=old[group[0]['id']]
++        if type(h) is int and 0<=h<len(used) and all(old[r['id']]==h for r in group):
++            return h
++        return None
++
++    households.sort(key=lambda group:(-sum(r['age']<16 for r in group),-len(group),group[0]['id']))
++    unplaced=[]
++    for group in households:
++        h=prior_home(group)
++        if h is not None and housing_slots(used[h])+housing_slots(group)<=capacity(h) and (not pending(group) or occupied[h]<capacity(h)):
++            place(group,h)
++        else:
++            unplaced.append(group)
++    # Complete households before individual fallbacks. Try to leave a nursery
++    # bed for a waitlisted family, but never create fictitious capacity.
++    unplaced.sort(key=lambda group:not pending(group))
++    for group in unplaced:
++        size=housing_slots(group)
++        choices=[h for h in range(len(used)) if housing_slots(used[h])+size<=capacity(h)]
+         if choices:
+-            h=min(choices,key=lambda i:(not any(a['id'] in r['parents'] for a in used[i]),i in reserved,r['_old_home']!=i,len(used[i])))
++            def rank(h):
++                count=housing_slots(used[h])
++                return (pending(group) and count+size>=capacity(h),
++                        pending(group) and h not in completed_homes,
++                        h in nursery,-sum(old[r['id']]==h for r in group),count,h)
++            place(group,min(choices,key=rank))
++    for r in sorted((r for r in people if r['home'] is None),key=lambda r:(r['age']<16,r['age'],r['id'])):
++        choices=[h for h,g in enumerate(used) if housing_slots(g)+housing_slots((r,))<=capacity(h) and (r['age']>=16 or any(a['age']>=16 for a in g))]
++        if choices:
++            h=min(choices,key=lambda i:(not any(a['id'] in r['parents'] for a in used[i]),i in nursery,old[r['id']]!=i,housing_slots(used[i]),i))
+             used[h].append(r); r['home']=h
+-    for p in people: p.pop('_old_home',None)
+     # Consolidate childcare, up to three children for a willing adult; rotate by day.
+     # Children have a permanent family home and a separate safe daytime care location.
+     prior={c:p['id'] for p in people if p.get('care_shift_day')==s['day'] for c in p.get('care_children',[])}
+@@ -1137,6 +1187,13 @@
+             c['care_home']=q['home']; young.remove(c)
+         available.remove(q)
+ 
++def rehouse_after_completion(waiting, completed_homes):
++    assign_homes(housing_waitlist=waiting,completed_homes=completed_homes)
++    for p,q in fertile_pairs():
++        if p['id'] in waiting and not birth_block(p,q):
++            # Birth/conception remains solely in lifecycle(), after every original gate.
++            note(f"Жильё · {p['name']} и {q['name']} · дом № {p['home']+1} · жилищное ограничение снято")
++
+ def home(p): return 'home'+str(p['home']) if p.get('home') is not None else 'market'
+ 
+ def community_plan():
+@@ -1445,6 +1502,9 @@
+         p['carry']=min(capacity58(p,12)//4,4+2*int(tech_active('cart')),s['boards'],max(0,construction_need()-boards_in_transit()))
+         tech_credit('cart',max(0,p['carry']-base)); s['boards']-=p['carry']
+     elif a=='build':
++        completed_homes=[]
++        waiting={p['id'] for p,q in fertile_pairs() if family_housing_block(p,q)
++                 and not birth_block(p,q,ignore_housing=True)}
+         for k,limit in [('damage',0),('fence',16)]:
+             if not s['done'] or not s['defense']: break
+             n=min(p['carry'],s[k] if k=='damage' else limit-s[k]); p['carry']-=n; s[k]+=(-n if k=='damage' else n)
+@@ -1453,7 +1513,9 @@
+             if s['gate58']==4:s['gate']=True;s['gate_closed']=night();s['gate58']=0
+         if (not s['done'] or s['expand']) and s['frame58']:
+             n=min(p['carry'],12-s['progress']); s['progress']+=n; p['carry']-=n
+-            if s['progress']==12: s['frame58']=False; s['houses']+=1; s['house_levels'].append(1); s['progress']=0; s['done']=True; s['expand']=False; label+=' · Дом готов'
++            if s['progress']==12:
++                completed_homes.append(s['houses'])
++                s['frame58']=False; s['houses']+=1; s['house_levels'].append(1); s['progress']=0; s['done']=True; s['expand']=False; label+=' · Дом готов'
+         if s['community_build'] and not s['expand']:
+             d=s['community_build']; n=min(p['carry'],d['cost']-d['progress'])
+             p['carry']-=n; d['progress']+=n
+@@ -1463,11 +1525,13 @@
+                     label+=' · '+d['name']+' — готово'
+                     note('Gemma · '+d['name']+' — готово')
+                 elif d['kind']=='floor':
+-                    s['house_levels'][d['home']]=2; s['community_stats']['upgrades']+=1; note('Улучшение · Дом № '+str(d['home']+1)+' · 2 этажа, 6 мест')
++                    s['house_levels'][d['home']]=2; completed_homes.append(d['home'])
++                    s['community_stats']['upgrades']+=1; note('Улучшение · Дом № '+str(d['home']+1)+' · 2 этажа, 6 мест')
+                 else:
+                     s['school']=True; note('Открытие · школа построена')
+                 s['community_build']=None
+         s['boards']+=p['carry']; p['carry']=0
++        if completed_homes: rehouse_after_completion(waiting,completed_homes)
+     elif a=='plan_fence': s['defense']=True
+     elif a=='expand': s['expand']=True
+     elif a=='guard': s['watch']=s['clock_hours']+3+tech_bonus('watch',2); s['watch_id']=p['id']
