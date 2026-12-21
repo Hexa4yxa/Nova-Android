@@ -35,24 +35,13 @@ jobs:
           mkdir -p qa-output
           {
             base="$PWD/GENESIS/baseline/NOVA60.py"
-            printf '%s  %s\n' '1ecfbfd64b83006a0ee285573d239b6378242b9589f7a05d8cdecdafceadcbef' "$base" | sha256sum -c -
-            if [ -f GENESIS/NOVA61.py ]; then
-              candidate="$PWD/GENESIS/NOVA61.py"
-              echo 'Mode: integrated v0.61 candidate (not release certification).'
-            else
-              stage="$(mktemp -d)"
-              trap 'rm -rf "$stage"' EXIT
-              cp "$base" "$stage/NOVA60.py"
-              for patchfile in 061-family-housing.patch 061-time-gemma.patch; do
-                (cd "$stage" && git apply --check "$GITHUB_WORKSPACE/GENESIS/patches/$patchfile" &&
-                  git apply "$GITHUB_WORKSPACE/GENESIS/patches/$patchfile")
-              done
-              candidate="$stage/NOVA60.py"
-              echo 'Mode: staging only; preliminary strategy is not included.'
-            fi
+            stage="$(mktemp -d)"
+            trap 'rm -rf "$stage"' EXIT
+            candidate="$(bash GENESIS/tests/prepare_qa_candidate.sh "$stage")"
             sha256sum "$candidate"
             NOVA_HOUSING_SOURCE="$candidate" python GENESIS/tests/test_family_housing.py
             NOVA_TIME_SOURCE="$candidate" python GENESIS/tests/test_time_gemma.py
+            NOVA_IDLE_SOURCE="$candidate" python GENESIS/tests/test_idle_handoff.py
             python GENESIS/tests/test_v60_compatibility.py "$base" "$candidate"
             NOVA_HYPOTHESIS_SOURCE="$candidate" python GENESIS/tests/test_hypothesis_regression.py
           } 2>&1 | tee qa-output/simulation.txt
@@ -66,7 +55,7 @@ jobs:
           retention-days: 7
 
   mobile-prototype:
-    name: Playwright 360×720 prototype
+    name: Playwright 360×720 prototype and game
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -88,11 +77,22 @@ jobs:
           set -o pipefail
           mkdir -p qa-output
           python GENESIS/tests/settlement_smoke.py GENESIS/prototypes/settlement.html 2>&1 | tee qa-output/mobile.txt
+      - name: Exercise the live game UI with a disposable save
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          candidate="$(bash GENESIS/tests/prepare_qa_candidate.sh "$stage")"
+          mkdir -p qa-output
+          python GENESIS/tests/gameplay_smoke.py "$candidate" 2>&1 | tee qa-output/gameplay.txt
       - name: Save browser test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: genesis-mobile-prototype
-          path: qa-output/mobile.txt
+          path: |
+            qa-output/mobile.txt
+            qa-output/gameplay.txt
           if-no-files-found: ignore
           retention-days: 7
