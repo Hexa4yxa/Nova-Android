@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+from unittest.mock import patch
 
 from assemble import build, HERE
 
@@ -106,7 +107,9 @@ def villages(g):
     s['gate_closed']=True
     snap('closed')
     s.update(threat=1, clock_hours=18, fire=0, watch=0)
-    g.clock_boundary(18,False)
+    # This fixture includes reinforce. Select the unblocked raid for the hit test.
+    with patch.object(g.random,'random',return_value=.75):
+        g.clock_boundary(18,False)
     assert s['damage']==1
     snap('broken')
     deliver(1)
