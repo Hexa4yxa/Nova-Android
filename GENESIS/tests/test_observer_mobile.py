@@ -40,6 +40,37 @@ def panel_layout(page,pane,rows):
           directDetails:panel.querySelectorAll(':scope > details').length};
     }""",rows)
 
+def real_pinch_round_trip(page):
+    # Same two native CDP pointers as the isolated pinch smoke.
+    cdp=page.context.new_cdp_session(page)
+    def metrics():
+        return page.evaluate("""() => {
+          const m=document.querySelector('#map').getBoundingClientRect();
+          const v=document.querySelector('#mapwrap').getBoundingClientRect();
+          return {l:m.left,t:m.top,w:m.width,h:m.height,x:v.left+v.width/2,y:v.top+v.height/2,scale:visualViewport.scale};
+        }""")
+    def pinch_at(x,y,start,end):
+        def fingers(r):
+            return [{'x':x-r,'y':y,'id':1},{'x':x+r,'y':y,'id':2}]
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':fingers(start)})
+        for i in range(1,7):
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':fingers(start+(end-start)*i/6)})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    old=metrics(); x,y=old['x'],old['y']
+    assert old['h']>0 and abs(old['w']/old['h']-600/680)<.005
+    focal=((x-old['l'])/old['w'],(y-old['t'])/old['h'])
+    pinch_at(x,y,42,78)
+    new=metrics()
+    assert new['w']>old['w']*1.5,(old,new)
+    assert abs((x-new['l'])/new['w']-focal[0])<.028,(old,new)
+    assert abs((y-new['t'])/new['h']-focal[1])<.028,(old,new)
+    assert new['scale']==old['scale']==1
+    pinch_at(x,y,78,38)
+    back=metrics()
+    assert abs(back['w']-old['w'])<=2,(old,back)
+    expect(page.locator('dialog[open]')).to_have_count(0)
+    cdp.detach()
+
 with tempfile.TemporaryDirectory() as d:
     g.P=Path(d)/'save.json'; g.AUDIT=Path(d)/'audit.jsonl'
     qa.setUp()
@@ -64,6 +95,11 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#status')).to_contain_text('Пауза')
                     expect(page.locator('#resetzoom')).to_have_text('Сброс вида')
                     expect(page.locator('#observer60-open')).to_have_text('Сводка поселения')
+                    page.wait_for_function("""() => {
+                      const m=document.querySelector('#map').getBoundingClientRect();
+                      return m.width>=document.querySelector('#mapwrap').clientWidth-.5;
+                    }""")
+                    real_pinch_round_trip(page)
                     assert page.locator('#pane-world #recoverMap').count()==0
                     assert page.locator('#pane-world #ask').count()==0
                     expect(page.locator('#ask')).not_to_be_visible()
@@ -107,6 +143,7 @@ with tempfile.TemporaryDirectory() as d:
                         return a.height>innerHeight*.82&&b.height>=a.height-.5&&b.width>a.width
                           &&Math.abs(b.width/b.height-600/680)<.005;
                     }''')
+                    real_pinch_round_trip(page)
                     scroll=page.locator('#mapwrap')
                     scroll.evaluate('(w)=>{w.scrollLeft=0}')
                     before=scroll.evaluate('(w)=>w.scrollLeft')
@@ -183,13 +220,18 @@ with tempfile.TemporaryDirectory() as d:
                         g.state_cache_at=0
                     expect(page.locator('#master')).to_contain_text('еда доставлена +5')
                     expect(page.locator('#master')).to_contain_text('Снабжение')
-                    print('LAYOUT',width,'AI',panel_layout(page,'#pane-ai',':scope > section'),flush=True)
+                    page.locator('#pane-ai').evaluate('(e)=>e.scrollTop=0')
+                    ai_layout=panel_layout(page,'#pane-ai',':scope > section')
+                    print('LAYOUT',width,'AI',ai_layout,flush=True)
+                    assert ai_layout['directDetails']==1 and ai_layout['scrollContentPx']<=ai_layout['visiblePanelPx']+1,ai_layout
                     assert visible_in_pane(page,'ai','.waResult61')
                     if screens:page.screenshot(path=str(screens/f'ai-{width}.png'))
-                    page.get_by_text('Подробности плана',exact=True).click()
-                    expect(page.locator('#master details')).to_have_attribute('open','')
+                    page.locator('#aiDiagnostics61 > summary').tap()
+                    page.locator('#planDetails61 > summary').tap()
+                    expect(page.locator('#planDetails61')).to_have_attribute('open','')
                     update(boards=6)
-                    expect(page.locator('#master details')).to_have_attribute('open','')
+                    expect(page.locator('#planDetails61')).to_have_attribute('open','')
+                    page.locator('#aiDiagnostics61 > summary').tap()
                     update(clock_hours=g.s['director']['until53'])
                     expect(page.locator('#master')).to_contain_text('НЕ АКТИВЕН')
                     page.locator('#aiDiagnostics61 > summary').click()
@@ -244,8 +286,21 @@ with tempfile.TemporaryDirectory() as d:
                     expect(cards).to_have_count(20)
                     update(people=residents)
                     expect(cards).to_have_count(21)
-                    print('LAYOUT',width,'RESIDENTS',panel_layout(page,'#pane-people','.person'),flush=True)
+                    resident_layout=panel_layout(page,'#pane-people','.person')
+                    print('LAYOUT',width,'RESIDENTS',resident_layout,flush=True)
+                    assert resident_layout['firstRowTopPx']<145 and resident_layout['rowHeightPx']>=44,resident_layout
+                    assert resident_layout['directDetails']==1,resident_layout
                     expect(page.locator('#residentfilters61')).not_to_have_attribute('open','')
+                    expect(page.locator('#residentfilters61 > summary')).to_have_text('Семьи и поколения')
+                    page.locator('#residentfilters61 > summary').tap()
+                    expect(page.locator('#peoplesort')).to_be_visible()
+                    page.locator('#generationgroup > summary').tap()
+                    expect(page.locator('#birth_rate')).to_be_visible()
+                    new_rate='2' if page.locator('#birth_rate').input_value()=='0' else '0'
+                    with page.expect_response(lambda r:r.url.endswith('/birth_rate') and r.request.method=='POST') as birth:
+                        page.locator('#birth_rate').select_option(new_rate)
+                    assert birth.value.ok,birth.value.status
+                    page.locator('#residentfilters61 > summary').tap()
                     page.locator('#peoplequery').fill('Проверка 21')
                     expect(cards).to_have_count(1)
                     expect(cards.first).to_contain_text('Проверка 21')
@@ -264,7 +319,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#quality')).to_have_value('eco')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal, residents, recovery and HTTP exports passed')
+                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, native pinch and pan, tasks, discoveries, AI, Journal, residents, recovery and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
