@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/genesis-chromium
+      PLAYWRIGHT_BROWSERS_PATH: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
