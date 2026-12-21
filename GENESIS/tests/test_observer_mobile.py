@@ -121,12 +121,14 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#master details')).to_have_attribute('open','')
                     update(boards=6)
                     expect(page.locator('#master details')).to_have_attribute('open','')
+                    update(clock_hours=g.s['director']['until53'])
+                    expect(page.locator('#master')).to_contain_text('НЕ АКТИВЕН')
                     page.locator('#aiDiagnostics61 > summary').click()
                     with page.expect_response(lambda r:r.url.endswith('/gemma') and r.request.method=='POST') as change:
                         page.locator('#gemmatoggle').click()
                     assert change.value.ok, change.value.status
                     expect(page.locator('#aiActivity61')).to_have_text('Gemma выключена')
-                    expect(page.locator('#master')).to_contain_text('НЕ АКТИВЕН')
+                    expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
                     print(f'{width}x{height}: map touch + fit, tasks, discovery date, status, results, and HTTP controls passed')
