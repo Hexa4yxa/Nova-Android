@@ -1,0 +1,46 @@
+name: B03 illustrated warehouse preview
+on:
+  push:
+    branches: [genesis/art-b03-stock]
+    paths:
+      - '.github/workflows/genesis-stock-preview.yml'
+      - 'GENESIS/prototypes/village-062/B04/stock/*.js'
+      - 'GENESIS/prototypes/village-062/B04/stock/*.mjs'
+      - 'GENESIS/prototypes/village-062/B04/stock/*.webp'
+      - 'GENESIS/prototypes/village-062/B04/stock/*.py'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CASE: GENESIS/prototypes/village-062/B04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compose exact control and disposable preview
+        run: |
+          python "$CASE/compose.py" B03.py
+          node "$CASE/stock/preview.mjs" B03.py preview.py
+          python "$CASE/stock/test_stock.py" B03.py preview.py frames --engine-only
+      - name: Chromium and reference scenes
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+          python "$CASE/stock/test_stock.py" B03.py preview.py frames
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stock-art
+          path: frames/*.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Existing mobile regression suite
+        run: python GENESIS/tests/test_observer_mobile.py preview.py
