@@ -18,7 +18,7 @@ def build():
     html, end = html.split('"""', 1)
     original = html
     layer = (HERE/'village.js').read_text(encoding='utf8')
-    for name in ('village', 'valley'):
+    for name in ('village', 'valley', 'river'):
         data = base64.b64encode((HERE/(name+'.webp')).read_bytes()).decode()
         layer = layer.replace('@'+name.upper()+'@', 'data:image/webp;base64,'+data)
 
@@ -39,6 +39,15 @@ def build():
     edit('const key=[visualMode,s.trees,', 'const key=[visualMode,village03.ready,s.frame58,s.trees,')
     edit('[d.item,d.done]', '[d.item,d.done,d.archived,d.tech_id]')
     edit("tag(460,329,s.done?'Дом':'Стройка'", "tag(460,315,s.done?'Дом':s.frame58||s.progress?'Каркас':'Участок'")
+    edit('function waterFX(s){', '''function waterFX(s){
+ if(village03.ready){
+   if(s.regions.river?.found && s.running)
+     for(const [x,y] of [[272,472],[356,516],[256,558],[105,627]]){
+       const t=(animTime/1800+x)%1;
+       oval(x-11*t,y+4*t,4,.72,rgb(233,255,249,.45*Math.sin(t*Math.PI)),-.3)
+     }
+   return
+ }''')
     edit('function wheelFX(s){', "function wheelFX(s){if(village03.ready&&!village03.active(s,'wheel_mill52'))return;")
     edit("  oval(242,94,17,17,'#594b35');",
          "  g.save();if(village03.ready){g.translate(237,65);g.scale(.68,.93);g.translate(-242,-94)}"

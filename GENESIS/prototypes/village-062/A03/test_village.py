@@ -79,6 +79,7 @@ def villages(g):
         snap(kind)
     assert s['school'] and set(s['sites50'])=={'storehouse','yard'}
     s['trees']=18
+    snap('logging')
     def tech(key,done=True):
         project=dict(g.tech_recipe(key),id=3,progress=0,done=done,goal='Тест')
         s['projects'].append(project)
@@ -138,7 +139,7 @@ def browser_checks(g, states, url, screens):
             camera=page.locator('#map').bounding_box()
             def pixels():
                 return page.evaluate("""() => {
-                    const c=document.createElement('canvas'); c.width=600; c.height=410;
+                    const c=document.createElement('canvas'); c.width=600; c.height=680;
                     c.getContext('2d').drawImage(ground,0,0,600,680);
                     return c.toDataURL();
                 }""")
@@ -150,14 +151,14 @@ def browser_checks(g, states, url, screens):
                 expected=dict(homes=s['house_levels'],frame=s['houses'] if s['frame58'] else -1,
                               built=(['school'] if s['school'] else [])+s['sites50'],
                               fence=s['fence'],gate=s['gate'],closed=s['gate'] and s['gate_closed'],
-                              damaged=s['damage'],trees=s['trees'],
+                              damaged=s['damage'],trees=s['trees'],river=s['regions']['river']['found'],
                               water=g.tech_active('wheel_mill52'),barn=g.tech_active('store'),
                               irrigated=g.tech_active('irrigation'))
-                page.wait_for_function("""([expected,progress])=>{
+                page.wait_for_function("""([expected,progress,n])=>{
                     const a=JSON.parse(canvas.dataset.a03);
-                    return Object.keys(expected).every(k=>JSON.stringify(a[k])===JSON.stringify(expected[k]))
+                    return state.projects.length===n && Object.keys(expected).every(k=>JSON.stringify(a[k])===JSON.stringify(expected[k]))
                         &&(state.community_build?.progress||0)===progress;
-                }""",arg=[expected,(s['community_build'] or {}).get('progress',0)])
+                }""",arg=[expected,(s['community_build'] or {}).get('progress',0),len(s['projects'])])
                 assert page.locator('#map').bounding_box()==camera,label
                 digest=sha256(pixels().encode()).hexdigest()
                 assert (last==digest)==(label in ('pending','no-extra-structures')),label

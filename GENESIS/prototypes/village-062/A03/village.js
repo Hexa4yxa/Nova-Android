@@ -1,13 +1,13 @@
 // Single camera and hit geometry from 0.62. No input handlers or simulation writes.
 const village03 = (() => {
   let ready=false;
-  const atlas=new Image(), valley=new Image();
+  const atlas=new Image(), valley=new Image(), stream=new Image();
   function load(img,url){
     return new Promise((resolve,reject)=>{
       img.onload=resolve; img.onerror=reject; img.src=url;
     });
   }
-  Promise.all([load(atlas,'@VILLAGE@'),load(valley,'@VALLEY@')]).then(()=>{
+  Promise.all([load(atlas,'@VILLAGE@'),load(valley,'@VALLEY@'),load(stream,'@RIVER@')]).then(()=>{
     // Fill letterboxing with scenery only. No new hit targets or zoom changes.
     const wrap=canvas.parentElement;
     if(wrap){
@@ -137,10 +137,27 @@ const village03 = (() => {
     g.drawImage(valley,0,0,W,H);
     tracks();
     // Undiscovered regions show only the generic landscape.
-    if(s.regions.river?.found)riverStatic();
+    const river=!!s.regions.river?.found;
+    if(river){
+      g.save();
+      for(let i=0;i<10;i++){
+        g.globalAlpha=(i+1)/10;
+        g.drawImage(stream,0,i*4,stream.width,4,0,340+i*4*340/stream.height,W,4*340/stream.height+.2);
+      }
+      g.globalAlpha=1;
+      const h=340*40/stream.height;
+      g.drawImage(stream,0,40,stream.width,stream.height-40,0,340+h,W,340-h);
+      g.restore();
+    }
     if(s.regions.mountain?.found)mountain(470,480);
     if(s.regions.ruins?.found)ruins(460,620);
-    if(s.regions.wild?.found)for(let j=0;j<20;j++)tile(11,52+j%5*34+r()*13,551+Math.floor(j/5)*35,57,70);
+    if(s.regions.wild?.found){
+      const wild=rng(637);
+      for(let j=0;j<16;j++){
+        const x=23+j%4*31+wild()*9;
+        tile(11,x,554+Math.floor(j/4)*31-x*.38,55,62);
+      }
+    }
     for(let j=0;j<30;j++){
       const x=21+j%6*26+r()*8,y=40+Math.floor(j/6)*22+r()*8,w=36+r()*16;
       if(j<s.trees)structure(11,x,y,w,w*1.26);
@@ -196,14 +213,14 @@ const village03 = (() => {
     if(irrigated)path([[401,78],[478,106],[532,58]],'#68b1ae',3);
     layers.sort((a,b)=>a[2]-b[2]).forEach(args=>structure(...args));
     if(!water){
-      for(let i=0;i<3;i++)logPiece(252,104-i*6,.93);
+
       path([[239,94],[274,94]],'#d7e3df',2.5);
       path([[235,91],[241,91],[241,96],[235,96],[235,91]],'#965025',2);
     }
     canvas.dataset.a02=stage(s);
     canvas.dataset.a02Fence=s.fence<=8?'absent':s.damage>0?'broken':'intact';
     canvas.dataset.a03=JSON.stringify({homes,frame,built,damaged,fence:s.fence,gate:s.gate,
-      closed:s.gate&&s.gate_closed,water,barn,irrigated,trees:s.trees});
+      closed:s.gate&&s.gate_closed,water,barn,irrigated,river,trees:s.trees});
   }
   function personArt(p,walking,s){
     if(!ready||p.age<16||p.age>=65)return false;
