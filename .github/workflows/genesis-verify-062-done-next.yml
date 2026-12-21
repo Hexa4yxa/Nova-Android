@@ -1,0 +1,27 @@
+name: Verify GENESIS B03 status
+on:
+  push:
+    branches: [genesis/verify-062-done-next]
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git apply GENESIS/patches/062-housing-outcomes-advice.patch
+          git apply GENESIS/patches/062-visible-build.patch
+          python GENESIS/tests/compose_a03b03.py GENESIS/NOVA62.py GENESIS/prototypes/village-062/A03/assemble.py /tmp/b03.py
+          echo '3ae32c6410435ac4d304f8f2762867fa21b61d19e3496aad37467939b11283ed  /tmp/b03.py' | sha256sum -c -
+          cp /tmp/b03.py GENESIS/NOVA62.py
+          git apply GENESIS/patches/062-done-next.patch
+          echo '7774b6109596691810ab54ebec9147906301ba0e8ebda7293183bf20a33faed8  GENESIS/NOVA62.py' | sha256sum -c -
+          python GENESIS/tests/test_done_next.py GENESIS/NOVA62.py /tmp/b03.py
+      - run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+          python GENESIS/tests/test_done_next.py GENESIS/NOVA62.py /tmp/b03.py --chromium
