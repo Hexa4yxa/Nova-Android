@@ -1,0 +1,353 @@
+--- a/GENESIS/NOVA62.py
++++ b/GENESIS/NOVA62.py
+@@ -171,6 +171,9 @@
+             return True
+     return False
+ 
++PERSONAL_ADVICE_WAIT62=40.0
++PERSONAL_ADVICE_LATE62='Личный совет отложен: истёк лимит ожидания'
++
+ class GemmaTransport:
+     """A cancellable HTTP request, with at most one generation in flight."""
+     def __init__(self, timeout):
+@@ -179,6 +182,7 @@
+         self._socket = None
+         self._guard = threading.Lock()
+         self._cancelled = False
++        self.advice_deadline62 = None
+ 
+     def cancel(self):
+         with self._guard:
+@@ -205,6 +209,11 @@
+                 wire={k:v for k,v in wire.items() if k!='cache_prompt'}
+                 return self._request(wire)
+         except Exception as exc:
++            if self.advice_deadline62 is not None and time.monotonic()>=self.advice_deadline62:
++                # The strategy already succeeded. A bounded personal delay is
++                # not an outage, and must not overwrite the last generation status.
++                audit_exchange(wire,None,time.monotonic()-self.started,PERSONAL_ADVICE_LATE62)
++                raise TimeoutError(PERSONAL_ADVICE_LATE62) from exc
+             audit_exchange(wire, None, time.monotonic()-self.started, str(exc))
+             with lock:
+                 s['ai_stats']['errors']+=1
+@@ -229,6 +238,8 @@
+                 body=response.read(65537)
+                 if len(body)>65536: raise ValueError('Слишком длинный ответ')
+                 parsed=json.loads(body)
++                if self.advice_deadline62 is not None and time.monotonic()>=self.advice_deadline62:
++                    raise TimeoutError(PERSONAL_ADVICE_LATE62)
+                 # Store actual model exchanges separately from simulated events.
+                 audit_exchange(data, parsed, time.monotonic()-self.started, None)
+                 reply=parsed['choices'][0]['message'].get('content')
+@@ -658,6 +669,8 @@
+ def task59():
+     return next(iter(s.get('queue59',[])),'') if director_live() else ''
+ def assign59(plan,steps,roof_offer=None):
++    # A newer accepted plan owns the queue and replaces any prior intent.
++    s.pop('roof_intent62',None)
+     seq=list(dict.fromkeys(x for x in steps if x!='По профессии'))
+     if roof_offer is not None and {'Строить',HOUSE_STEP61}<=set(seq):
+         if seq.index('Строить')<seq.index(HOUSE_STEP61):
+@@ -679,6 +692,11 @@
+             record_step59('Проект жилья уже открыт')
+         elif roof_offer is not None and housing_plan61()!=('third_floor',roof_offer):
+             changed=(third_floor_block62() if third_floor_site61() is not None else '') or 'условия стройки изменились'
++            verdict,detail=roof_retry_status62(roof_offer)
++            if verdict=='wait':
++                now=s['clock_hours']
++                s['roof_intent62']=dict(home=roof_offer,plan=plan['id'],at=now,until=now+ROOF_RETRY_HOURS62,reason=detail)
++                changed=detail+' · решение Gemma сохранено до безопасного хода'
+             # The offered build step followed this roof. Drop it only
+             # when no existing construction can use it independently.
+             if len(seq)>1 and seq[1]=='Строить' and not construction_need() and not s['community_build']:
+@@ -1152,13 +1170,18 @@
+     if h is None: return sum(spaces(x) for x in s['house_levels'])
+     return spaces(s['house_levels'][h])
+ 
+-def third_floor_site61():
++def third_floor_occupancy62():
+     # One site in the existing footprint, only once all four two-floor
+     # homes have reached their real occupancy/reserved-bed limit.
+     if not s['done'] or s['houses']!=4 or s['house_levels']!=[2]*4 or housing_slots(s['people'])!=capacity():
+         return None
+     occupied=[housing_slots(p for p in s['people'] if type(p.get('home')) is int and p['home']==i) for i in range(4)]
+     if occupied!=[capacity(i) for i in range(4)]: return None
++    return occupied
++
++def third_floor_site61():
++    occupied=third_floor_occupancy62()
++    if occupied is None: return None
+     ready={p['home'] for p,q in fertile_pairs() if type(p.get('home')) is int and p['home']==q.get('home')
+            and 0<=p['home']<4 and not birth_block(p,q,ignore_housing=True)}
+     return max(range(4),key=lambda i:(i in ready and occupied[i]>0,occupied[i],-i))
+@@ -1183,6 +1206,58 @@
+     free=third_floor_available_boards61()
+     return f'свободно досок {free} из {THIRD_FLOOR_BOARDS61}' if free<THIRD_FLOOR_BOARDS61 else ''
+ 
++ROOF_RETRY_HOURS62=24
++
++def roof_retry_status62(site):
++    # Use the same start thresholds. Gate/fence explain the threat, but their
++    # state is not a new safety threshold.
++    if s['expand'] or s['community_build']:
++        return 'cancel','открыт другой проект'
++    if type(site) is not int or not 0<=site<4 or third_floor_occupancy62() is None:
++        return 'cancel','изменилась занятость домов или выбранная площадка'
++    free=third_floor_available_boards61()
++    if free<THIRD_FLOOR_BOARDS61:
++        return 'cancel',f'свободно досок {free} из {THIRD_FLOOR_BOARDS61}'
++    if s['food']<2*len(s['people']):
++        return 'cancel','сначала пополнить запас еды'
++    if not adults():
++        return 'cancel','нет взрослого для строительства'
++    if s['threat'] or s['damage']:
++        gate='закрыты' if s['gate_closed'] else 'открыты' if s['gate'] else 'нет'
++        return 'wait',f"волки {s['threat']} · повреждения ограды {s['damage']} · забор {s['fence']}/16 · ворота {gate}"
++    # Full eligible occupancy guarantees the need for housing. The family
++    # ranking is a selection preference, not a reason to retarget an accepted roof.
++    return 'start',''
++
++def retry_roof_work62():
++    # Called only by a real resident work step, not clock-only updates or views.
++    ticket=s.get('roof_intent62')
++    if ticket is None: return
++    plan=s.get('director') or {}
++    now=s['clock_hours']
++    if (not isinstance(ticket,dict) or type(ticket.get('home')) is not int
++            or type(ticket.get('plan')) is not int or ticket['plan']!=plan.get('id')
++            or not s['gemma_enabled'] or not director_live()
++            or any(type(ticket.get(k)) not in (int,float) or not math.isfinite(ticket[k]) for k in ('at','until'))
++            or ticket['until']!=ticket['at']+ROOF_RETRY_HOURS62 or not ticket['at']<=now<ticket['until']):
++        s.pop('roof_intent62',None)
++        note('Третий этаж · ожидание решения Gemma завершено')
++        return
++    site=ticket['home']
++    verdict,detail=roof_retry_status62(site)
++    if verdict=='wait':
++        if detail!=ticket.get('reason'):
++            ticket['reason']=detail
++            note('Третий этаж · ожидание безопасности · '+detail)
++        return
++    s.pop('roof_intent62',None)
++    label=f"Gemma · план №{ticket['plan']}"
++    if verdict=='cancel':
++        note(label+' · третий этаж снят с ожидания · '+detail)
++        return
++    start_housing61(('third_floor',site),label,retained_roof=True)
++    note(label+' · проект возобновлён на безопасном ходу')
++
+ def need_housing(extra=2):
+     if not can_extend(): return False
+     if capacity()<len(s['people'])+extra or any(p.get('home') is None for p in s['people']):
+@@ -1590,10 +1665,12 @@
+     missing=[f'{k} ×{n-qty58(k)}' for k,n in required.items() if n>qty58(k)]
+     return 'нужны '+', '.join(missing) if missing else 'материалы на складе'
+ 
+-def start_housing61(proposal,source):
++def start_housing61(proposal,source,*,retained_roof=False):
+     kind,idx=proposal
+     if kind=='third_floor':
+-        if housing_plan61()!=proposal: return
++        if retained_roof:
++            if roof_retry_status62(idx)[0]!='start': return
++        elif housing_plan61()!=proposal: return
+         s['community_build']=dict(kind='floor',level=3,home=idx,cost=THIRD_FLOOR_BOARDS61,progress=0,
+                                   name='Дом № '+str(idx+1)+' · третий этаж')
+         note(source+' · третий этаж дома № '+str(idx+1)+' · 12 досок')
+@@ -2285,7 +2362,8 @@
+     total=plan['work']+plan['other']+plan['idle']
+     if not total: return 'Пока нет рабочих ходов'
+     verdict='есть прогресс' if hits else 'нет действий по цели'
+-    if not hits and (plan['effects'].get('открытия') or plan['effects'].get('дома')):
++    if not hits and (plan['effects'].get('открытия') or plan['effects'].get('дома') or
++                     plan['effects'].get('новые места на третьем этаже')):
+         verdict+=' · есть результат по другой задаче'
+     return f"{plan['focus']} · {verdict} ({hits}) · работа по плану {plan['work']}/{total} · простои {plan['idle']}" 
+ 
+@@ -2363,18 +2441,34 @@
+     return None,'поручение сейчас недоступно'
+ 
+ def outcome(plan):
+-    return grade50(plan)+' · '+f"№{plan['id']} {plan['focus']} · еда {s['food']-plan['stock']:+} · дома {s['houses']-plan['homes']:+} · повреждения {s['damage']-plan['damage']:+} · по заданиям {plan['hits']} · "+effects(plan)
++    changes=[f'{name} {value:+}' for name,value in (
++        ('запас еды',s['food']-plan['stock']),
++        ('число домов',s['houses']-plan['homes']),
++        ('повреждения',s['damage']-plan['damage'])) if value]
++    return ' · '.join([grade50(plan),f"№{plan['id']} {plan['focus']}",
++                       f"по заданиям {plan['hits']}",effects(plan)]+
++                      (['Изменения в поселении: '+', '.join(changes)] if changes else []))
+ 
+ def effects(plan):
+-    return ', '.join(f'{k} +{v:g}' for k,v in plan['effects'].items()) or 'измеримых результатов пока нет'
++    labels={'распилено досок':'Распилено досок','уложено досок':'Уложено досок',
++            'новые места на третьем этаже':'Третий этаж готов · новых мест'}
++    return ', '.join(f'{labels[k]}: {v:g}' if k in labels else f'{k} +{v:g}'
++                     for k,v in plan['effects'].items() if v) or 'измеримых результатов пока нет'
+ 
+ def record_effects(before,a,p):
+     plan=s['director']
+-    gains={'еда доставлена':s['food']-before['food'],'доски':s['boards']-before['boards'],'брёвна':s['wood']-before['wood'],'ремонт':before['damage']-s['damage'],'дома':s['houses']-before['houses'],'открытия':sum(d['done'] for d in s['projects'])-sum(d['done'] for d in before['projects'])}
++    gains={'еда доставлена':s['food']-before['food'],'брёвна':s['wood']-before['wood'],'ремонт':before['damage']-s['damage'],'дома':s['houses']-before['houses'],'открытия':sum(d['done'] for d in s['projects'])-sum(d['done'] for d in before['projects'])}
+     prior={q['id']:q for q in before['people']}
+     if a=='train50': gains['навыки взрослых']=p['skill'][p['role']]-prior[p['id']]['skill'].get(p['role'],0)
+     if a=='plant': gains['деревья']=s['trees']-before['trees']
+-    if a=='build': gains['уложено досок']=max(0,prior[p['id']]['carry']-p['carry']-max(0,s['boards']-before['boards']))
++    if a=='saw': gains['распилено досок']=s['boards']-before['boards']
++    if a=='build':
++        gains['уложено досок']=max(0,prior[p['id']]['carry']-p['carry']-max(0,s['boards']-before['boards']))
++        d=before.get('community_build')
++        if d and d.get('kind')=='floor' and d.get('level')==3:
++            i=d['home']
++            if before['house_levels'][i]==2 and s['house_levels'][i]==3:
++                gains['новые места на третьем этаже']=2
+     if a.startswith('craft:'): gains['этапы проекта']=1
+     if a=='build': gains['постройки']=len(s['sites50'])-len(before['sites50'])
+     if a=='smelt': gains['железо']=s['iron']-before['iron']
+@@ -3203,8 +3297,28 @@
+                     if council_pending is not job: raise ValueError('План отменён')
+                     if calls: s['ai_stats']['requests']+=1
+                     calls+=1
+-                transport.started=time.monotonic()
+-                return transport.request(payload)
++                    transport.started=time.monotonic()
++                    advice_deadline=None
++                    if job['stage']=='Личное наставление':
++                        # Last stage only, on this job's private transport.
++                        # monitor56 aborts the socket at the same deadline.
++                        advice_deadline=min(transport.deadline,transport.started+PERSONAL_ADVICE_WAIT62)
++                        transport.advice_deadline62=transport.deadline=advice_deadline
++                try:
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62)
++                    reply=transport.request(payload)
++                except Exception as exc:
++                    with lock:
++                        if council_pending is not job: raise ValueError('План отменён') from exc
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62) from exc
++                    raise
++                with lock:
++                    if council_pending is not job: raise ValueError('План отменён')
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62)
++                return reply
+             if job['recover59']:
+                 job['stage']='Восстановление связи'
+                 transport.deadline=time.monotonic()+40
+@@ -3248,6 +3362,7 @@
+             architect()
+             director_tick()
+             migration_poll()
++            retry_roof_work62()
+             community_plan()
+             for resident in s['people']: promote(resident)
+             assign_homes()
+@@ -4573,6 +4688,10 @@
+ $('peoplequery').oninput=showMatchingGroups;$('peoplesort').onchange=showMatchingGroups;$('peoplestatus').onchange=showMatchingGroups;
+ for(const b of document.querySelectorAll('[data-pop]'))b.onclick=()=>{populationFilter=b.dataset.pop;for(const c of document.querySelectorAll('[data-pop]'))c.setAttribute('aria-pressed',String(c===b));showMatchingGroups()};
+ function job(title,progress,total,worker,reason){let b=el('div','','jobcard'),line=el('div','','line');line.append(el('b',title),el('small',progress+'/'+total));let meter=el('div','','meter'),fill=el('i','');fill.style.width=Math.max(0,Math.min(100,progress/total*100))+'%';meter.append(fill);b.append(line,meter,el('p',worker),el('p',reason));return b}
++function roofCompletion62(text){
++ const m=text.match(/^Улучшение · Дом № (\d+) · 3 этажа, 8 мест$/);
++ return m?'Дом № '+m[1]+': третий этаж готов':'';
++}
+ // Format existing entries only: numerical action prefixes are turns, never dates.
+ function journal61Event(raw){
+  const stamped=raw.match(/^День (\d+) *[·:—] *(.*)$/i);
+@@ -4581,6 +4700,8 @@
+  const event=(kind,title,detail='')=>({day,kind,title,detail});
+  let m;
+  if(text==='Дом готов'||(/^\d+ · [^·]+ · [^·]+ — /.test(text)&&/ · Дом готов(?=$| · | \()/.test(text)))return event('Стройка','Новый дом готов');
++ const roof=roofCompletion62(text);
++ if(roof)return event('Стройка',roof,'Добавилось 2 места · в доме теперь 8 мест');
+  if(m=text.match(/^Улучшение · (Дом № \d+) · (.+)$/))return event('Стройка',m[1]+' расширен',m[2]);
+  if(text==='Открытие · школа построена')return event('Стройка','Школа построена');
+  if(m=text.match(/^Gemma · ([^·]+) — готово$/))return event('Стройка','Постройка готова: '+m[1]);
+@@ -4622,7 +4743,7 @@
+   $('journal61-events').replaceChildren(...(rows.length?rows:[el('p','Пока нет важных событий. Остальные записи доступны ниже.','j61-empty')]));
+  }
+  $('journal61-count').textContent=String(s.log.length);
+- const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v));
++ const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v)||!!roofCompletion62(v));
+  const raw=JSON.stringify(visible);
+  if(raw!==journal61TechnicalKey){
+   journal61TechnicalKey=raw;
+@@ -4768,7 +4889,8 @@
+  if(delta<0)return name+': уменьшение на '+n;
+  const exact={'еда доставлена':'Доставлено еды','доски':'Прибавилось досок на складе','брёвна':'Прибавилось брёвен на складе',
+   'ремонт':'Устранено повреждений ограды','дома':'Построено домов','открытия':'Завершено разработок','деревья':'Посажено деревьев',
+-  'уложено досок':'Досок ушло на работы','этапы проекта':'Выполнено этапов','постройки':'Завершено построек',
++  'распилено досок':'Распилено досок','уложено досок':'Уложено досок',
++  'новые места на третьем этаже':'Третий этаж готов · новых мест','этапы проекта':'Выполнено этапов','постройки':'Завершено построек',
+   'железо':'Получено железа','здоровье':'Восстановлено здоровья','руда':'Получено руды','знания':'Получено знаний',
+   'навыки взрослых':'Прирост навыков взрослых','навыки детей':'Прирост навыков детей'};
+  return exact[name]?exact[name]+': '+n:name+': прибавилось '+n;
+@@ -4802,14 +4924,17 @@
+  box.append(aiHeading61('Что Нова делает','◎'),el('p',current,'aiHeadline61'));
+  if(activePlan&&s.queue59.length)box.append(el('p','Дальше: '+s.queue59[0],'aiHeadline61'));
+  box.append(aiHeading61('Что получилось','✓'));
+- const effects=Object.entries(plan?.effects||{}).filter(([,v])=>Number.isFinite(v)&&v!==0).map(([name,v])=>aiEffectText61(name,v));
+- const result=effects.length?(activePlan?'По принятому плану: ':'По прошлому плану: ')+effects.slice(0,2).join(' · ')+(effects.length>2?' · ещё '+(effects.length-2)+' в подробностях':''):
++ const effects=Object.entries(plan?.effects||{}).filter(([,v])=>Number.isFinite(v)&&v!==0);
++ const roofKey='новые места на третьем этаже';
++ effects.sort(([a],[b])=>Number(b===roofKey)-Number(a===roofKey));
++ const readableEffects=effects.map(([name,v])=>aiEffectText61(name,v));
++ const result=effects.length?(activePlan?'По принятому плану: ':'По прошлому плану: ')+readableEffects.slice(0,2).join(' · ')+(effects.length>2?' · ещё '+(effects.length-2)+' в подробностях':''):
+   plan?'По плану пока нет подтверждённых изменений.':'Принятого плана пока нет.';
+  box.append(el('p',result,'waResult61'));
+  if(plan){
+   const headline=activePlan?'Текущий принятый план':'ПРОШЛЫЙ ПЛАН · НЕ АКТИВЕН';
+   detail.append(el('b',headline+' · №'+plan.id+' · '+plan.focus));
+-  if(effects.length)detail.append(el('p','Изменения по этому плану: '+effects.join(' · ')));
++  if(effects.length)detail.append(el('p','Изменения по этому плану: '+readableEffects.join(' · ')));
+   if(plan.proposed&&plan.proposed!==plan.focus)detail.append(el('p','Изначально Gemma предложила: '+plan.proposed));
+   if(plan.reason)detail.append(el('p','Причина плана: '+plan.reason));
+   if(s.live&&s.queue59.length)detail.append(el('p','Очередь: '+s.queue59.join(' → ')));
+@@ -4917,7 +5042,9 @@
+  const head=el('section','','waCard61');
+  if(s.live&&s.queue59.length)head.append(el('b','Шаг плана · '+s.queue59[0]));
+  else head.append(el('b',active.length?'В работе · '+active.length:'Нет активных проектов'));
+- if(s.last59)head.append(el('p','Последний итог · '+s.last59));
++ const roof=s.log.map(roofCompletion62).find(Boolean);
++ if(s.last59&&!(/третий этаж готов/i.test(s.last59)&&roof))head.append(el('p','Последний итог · '+s.last59));
++ if(roof)head.append(el('p',roof+' · добавилось 2 места'));
+  const blocks=s.people.filter(p=>p.age>=16&&p.plan&&/^(Жду |Каркас · )/.test(p.plan));
+  if(blocks.length)head.append(el('p',blocks.map(p=>p.name+': '+p.plan).join(' · ')));
+  $('work').replaceChildren(head,...active.slice(0,3));
+@@ -5619,6 +5746,12 @@
+                     former=' (раньше '+q['previous57']+')' if q.get('previous57') else ''
+                     lines.append(f"{q['name']}{former} · {q['sex'].translate(str.maketrans('mf','МЖ'))} · {q['age']} лет · {q['role']} · здоровье {q['health']} · силы {q['energy']} · голод {q['hunger']} · {q['action']} · {q.get('last_reason','—')}")
+                 lines.extend([sites_text50(),f"Запасы и цель · еда {s['food']}/{reserve50()['food']} · брёвна {s['wood']}/{reserve50()['wood']} · доски {s['boards']}/{reserve50()['boards']}", 'Нехватка специалистов · '+(', '.join(shortages50()) or 'нет'),'Простой · '+(', '.join(idle50()) or 'нет')])
++                if not (plan and plan['effects'].get('новые места на третьем этаже')):
++                    for raw in s['log']:
++                        roof=re.fullmatch(r'Улучшение · Дом № (\d+) · 3 этажа, 8 мест',raw)
++                        if roof:
++                            lines.append(f'Дом № {roof[1]}: третий этаж готов · добавилось 2 места')
++                            break
+                 if plan:
+                     lines.extend(['Наставление · '+plan.get('guide','—'),outcome(plan),'Первоначальная цель Gemma · '+plan['proposed'],plan['reason'],plan['project'],plan['arrival'],'Проверка правил',*plan['fixes'],'Поручения'])
+                     lines.extend(q['name']+' · '+(order(q) or 'правила')+' · '+q.get('outcome','') for q in s['people'])
+@@ -5690,7 +5823,7 @@
+                         migration_pending=None
+                         if s['candidate']: s['candidate'].update(status='waiting',fallback=True)
+                         clear_resident_jobs()
+-                        s.pop('director',None); s['next_plan']=0
++                        s.pop('director',None); s.pop('roof_intent62',None); s['next_plan']=0
+                         if brain_transport: brain_transport.cancel()
+                     else:
+                         brain_retry_at=0
+@@ -5703,6 +5836,7 @@
+                     s['council_cycle']=dict(stage=0,idea='',proposal=None,feedback='',attempts=0,diagnostic='Совет перезапущен')
+                     s['council_notes']={}
+                     brain_retry_at=0
++                    s.pop('roof_intent62',None)
+                     s['next_plan']=0; s['director_diag']='Обновление на следующем ходу'
+                     save()
+                 return self.send('Совет перезапущен; мир сохранён'.encode(),typ)
+@@ -5715,6 +5849,7 @@
+                         v=d["profile"].strip()
+                         if not 1<=len(v)<=500: raise ValueError("От 1 до 500 символов")
+                         s["architect_profile"]=v; s["next_plan"]=0
++                        s.pop('roof_intent62',None)
+                     elif self.path=="/agent":
+                         if d['agent'] not in s['council_profiles'] or not 1<=len(d['profile'].strip())<=500: raise ValueError('Некорректный промт')
+                         s['council_profiles'][d['agent']]=d['profile'].strip()
