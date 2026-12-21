@@ -577,6 +577,10 @@ def target58():
     return ''
 def families59():
     lines=[];seen=set()
+    # The council receives only the first family line. Surface a concrete shortage.
+    for group,_,message in family_options61():
+        seen.add(group[0]['id'])
+        lines.append(message)
     for p in s['people']:
         b=p.get('pregnancy52')
         if b:
@@ -1093,10 +1097,12 @@ def need_housing(extra=2):
     for p,q in fertile_pairs():
         if not family_housing_block(p,q) or birth_block(p,q,ignore_housing=True):
             continue
-        family={p['id'],q['id']}
-        children=[c for c in s['people'] if c['age']<16 and family.intersection(c['parents'])]
-        if housing_slots([p,q,*children])+1<=6: return True
+        if housing_slots(family_group61(p,q))+1<=6: return True
     return False
+
+def family_group61(p,q):
+    parents={p['id'],q['id']}
+    return [p,q]+[c for c in s['people'] if c['age']<16 and parents.intersection(c['parents'])]
 
 def housing_slots(group):
     return sum(1+bool(r.get('pregnancy52')) for r in group)
@@ -1106,6 +1112,60 @@ def family_housing_block(p,q):
     h=p.get('home')
     if type(h) is not int or not 0<=h<len(s['house_levels']) or q.get('home')!=h or housing_slots(r for r in s['people'] if r.get('home')==h)>=capacity(h): return 'Нет места в семейном доме'
     return ''
+
+def family_options61():
+    """At the building limit, preview existing beds only. Never mutate a save here."""
+    if not s['done'] or s['expand'] or can_extend(): return
+    people=s['people']
+    homes=range(s['houses'])
+    free=[capacity(h)-housing_slots(r for r in people if r.get('home')==h) for h in homes]
+    for p,q in fertile_pairs():
+        if p.get('pregnancy52') or not family_housing_block(p,q): continue
+        group=family_group61(p,q)
+        # Count a resident already in the destination once. Leave one real bed
+        # for a child, without creating a pregnancy or reserving a second one.
+        needed=housing_slots(group)+1
+        room=[free[h]+housing_slots(r for r in group if r.get('home')==h) for h in homes]
+        names=f"{p['name']} и {q['name']}"
+        target=None
+        if housing_slots(people)>=min(MAX_PEOPLE,capacity()):
+            detail=f'Предел {min(MAX_PEOPLE,capacity())} с учётом беременностей · проверить после освобождения места'
+        elif needed>max(map(capacity,homes)):
+            detail=f'С ребёнком нужно {needed} мест, предел дома 6 · пересчитать при взрослении детей'
+        elif max(room)<needed:
+            best=room.index(max(room))
+            cause='Места в разных домах' if sum(n>0 for n in free)>1 else 'Не хватает места'
+            detail=(f'{cause} · Дом №{best+1} · для семьи с ребёнком {room[best]}/{needed} · '
+                    'предел стройки · проверить снова, когда освободится место')
+        else:
+            block=birth_block(p,q,ignore_housing=True)
+            if block:
+                detail='Переселение отложено · '+block
+            else:
+                target=max((h for h in homes if room[h]>=needed),
+                           key=lambda h:(room[h]-free[h],free[h]))
+                # Never leave unrelated children behind without a resident adult.
+                moving={r['id'] for r in group}
+                for h in {p.get('home'),q.get('home')} - {None,target}:
+                    left=[r for r in people if r.get('home')==h and r['id'] not in moving]
+                    if left and all(r['age']<16 for r in left):
+                        target=None
+                        detail=f'В доме №{h+1} дети останутся одни · дождаться взрослого в доме'
+                        break
+                else:
+                    detail=f'Переезд всей семьи в дом №{target+1} · с ребёнком нужно {needed} мест'
+        yield group,target,names+' · '+detail
+
+def settle_family61():
+    # A normal work turn, never loading, viewing or accepting a model response.
+    # Re-evaluate after any other move rather than sharing a snapshot of free beds.
+    for group,target,message in family_options61():
+        if target is None:
+            if message not in s['log']: note(message)
+            continue
+        for person in group: person['home']=target
+        note(f"Жильё · {group[0]['name']} и {group[1]['name']} · семья заселилась в дом №{target+1}")
+        break
 
 def settlement_guard_present61():
     guard_id=s.get('watch_id')
@@ -1344,6 +1404,19 @@ def assign_homes(*, housing_waitlist=(), completed_homes=()):
         if choices:
             h=min(choices,key=lambda i:(not any(a['id'] in r['parents'] for a in used[i]),i in nursery,old[r['id']]!=i,housing_slots(used[i]),i))
             used[h].append(r); r['home']=h
+    assign_care61(aa,kids)
+
+def restore_homes61():
+    # A valid saved distribution can include partners living apart. Only a
+    # simulation turn may change it. Keep legacy repair for missing/bad indices.
+    people=s['people']
+    if not all('home' in p and (p['home'] is None or
+               (type(p['home']) is int and 0<=p['home']<s['houses'])) for p in people):
+        return assign_homes()
+    assign_care61(adults(),[p for p in people if p['age']<16])
+
+def assign_care61(aa,kids):
+    people=s['people']
     # Consolidate childcare, up to three children for a willing adult; rotate by day.
     # Children have a permanent family home and a separate safe daytime care location.
     prior={c:p['id'] for p in people if p.get('care_shift_day')==s['day'] for c in p.get('care_children',[])}
@@ -1403,6 +1476,7 @@ def start_housing61(proposal,source):
         note(source+' · новый дом для семей')
 
 def community_plan():
+    settle_family61()
     # A live decision, even with an empty queue, owns new housing starts.
     if director_live() and task59()==HOUSE_STEP61:
         direct59(s['director'])
@@ -2674,8 +2748,6 @@ def accept_plan(job,raw):
         goal='Ремёсла'
     if 'дефицит еды' in reason.lower() and s['food']>=4*len(s['people']):
         fixes.append('Дефицит еды не подтверждён запасами')
-    if 'дефицит жилья' in reason.lower() and capacity()>=len(s['people']):
-        fixes.append('Жилья хватает по числу мест')
     def amend(i,task,why):
         p,prev=assignments[i]
         if task!=prev:
@@ -2793,6 +2865,13 @@ def accept_plan(job,raw):
     choose59(job,strategy[5],plan);plan['resource58']=s['focus58']
     train59(strategy[8],job,plan)
     assign59(plan,strategy[6:8])
+    family_notes=[message for _,_,message in family_options61()]
+    if family_notes:
+        fixes.extend(family_notes)
+    elif ('дефицит жилья' in reason.lower() and capacity()>housing_slots(s['people'])
+          and all(p.get('home') is not None for p in s['people'])
+          and not any(family_housing_block(p,q) for p,q in fertile_pairs())):
+        fixes.append('Жилья хватает по числу мест')
     plan['families59']=families59()
     plan['feedback59']={p['name']:p.get('feedback59','—') for p in s['people']}
     if not job.get('miss57'): chronicle51(job,plan,recipient,advice)
@@ -5408,7 +5487,7 @@ class H(BaseHTTPRequestHandler):
                         save(); shutil.copy2(P,backup); s.clear(); s.update(load(reset=True)); council_pending=None; migration_pending=None; clear_resident_jobs(); error=""; assign_homes(); save()
                     else:
                         if not backup.exists(): raise ValueError("Нет резервной копии")
-                        restored=load(source=backup); save(); shutil.copy2(P,P.with_name(".nova_world_v61_mind_before_restore.json")); s.clear(); s.update(restored); council_pending=None; migration_pending=None; clear_resident_jobs(); error=""; assign_homes(); save()
+                        restored=load(source=backup); save(); shutil.copy2(P,P.with_name(".nova_world_v61_mind_before_restore.json")); s.clear(); s.update(restored); council_pending=None; migration_pending=None; clear_resident_jobs(); error=""; restore_homes61(); save()
                     return self.send("Готово".encode(),typ)
                 if self.path == "/ask":
                     prev = copy.deepcopy(s)
@@ -5455,7 +5534,7 @@ if __name__ == "__main__":
             "Порт 8160 занят. Останови предыдущую игру в её окне Termux через Ctrl+C."
         )
     with nova_server:
-        assign_homes()
+        restore_homes61()
         if not P.exists():
             save()
         # Android: request a wake lock, but never block launch on the model.
