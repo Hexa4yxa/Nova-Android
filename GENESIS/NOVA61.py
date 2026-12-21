@@ -3443,6 +3443,23 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 /* Keep ordinary map width full; when height is tight, swipe to see the edges. */
 #pane-world:not(:fullscreen):not(.map-focus) #mapwrap{overscroll-behavior:auto}
 #pane-world #mapwrap,#pane-world #map{touch-action:pan-x pan-y}
+</style><style>
+#pane-people .residentgroup .person{display:grid;grid-template-columns:32px minmax(0,1fr);gap:6px;min-height:44px}
+.residentArt61{width:32px;height:32px;flex:none;display:block;border:1px solid #58745f;border-radius:8px;overflow:hidden;background:#203b31}
+.residentArt61 svg{width:100%;height:100%;display:block}
+#edit #residentPortrait61{width:52px;height:52px;border-radius:10px}
+#edit .residentheading{min-width:0;flex:1}
+#edit #close{width:44px;height:44px}
+#edit .residentNow61{background:#1c342b;border-color:#496858;border-radius:11px;padding:7px 9px;margin:0 0 7px}
+#edit h3{font-size:13px;color:#edce8a;margin:8px 0 4px}
+#edit .residentNow61 h3{margin:0 0 4px}
+#edit #residenttask{padding:0;background:none;border:0;margin:0 0 6px;font-size:13px;overflow-wrap:anywhere}
+#edit #residenttask p{margin:3px 0}
+#edit #residenttask b{color:#eed39d}
+#edit #details{margin:0}
+#edit .residentbody>details>summary{min-height:32px}
+#edit #residentProfile61{white-space:pre-wrap;overflow-wrap:anywhere;background:#152a23;border-left:2px solid #8f7951;padding:5px 8px;color:#d9e8dc;font-size:13px}
+#edit #threshold{display:block;color:#b4cabc;margin:4px 0}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3523,18 +3540,24 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <details><summary>Сохранение и сброс мира</summary><p class="muted">Сначала поставь мир на паузу.</p><div class="worldbuttons"><button onclick="act('backup')">Сохранить копию</button><button onclick="if(confirm('Восстановить последнюю копию?'))act('restore')">Загрузить копию</button><button class="reset" onclick="if(confirm('Начать новый мир? Старый будет сохранён в резервной копии.'))act('reset')">Новый мир / сброс</button></div><p id="worldmsg"></p></details>
 </div><div class="tabs" role="tablist"><button data-tab="world" aria-selected="true"><span>⌂</span>Мир</button><button data-tab="people"><span>♟</span>Жители</button><button data-tab="work"><span>⚒</span>Работы</button><button data-tab="ai"><span>◎</span>ИИ</button><button data-tab="mind"><span>✧</span>Журнал</button><button data-tab="more"><span>☰</span>Ещё</button></div>
 <dialog id="houseinfo"><div class="line"><h2 id="housetitle"></h2><button onclick="this.closest('dialog').close()">×</button></div><div id="housepeople"></div></dialog><dialog id="edit" aria-labelledby="name">
-<div class="residentheader"><div class="residentheading"><h2 id="name"></h2><p id="residentmeta"></p></div><button id="close" aria-label="Закрыть карточку">×</button></div>
+<div class="residentheader"><span id="residentPortrait61" class="residentArt61" aria-hidden="true"></span><div class="residentheading"><h2 id="name"></h2><p id="residentmeta"></p></div><button id="close" aria-label="Закрыть карточку">×</button></div>
 <div class="residentbody" id="residentbody">
-<div id="residenttask" class="residenttask"></div>
-<div id="details"></div><section class="craft58"><b id="stage58"></b><div id="load58"></div><progress id="mass58" max="1" value="0"></progress><p id="job58"></p></section><details><summary>Жизненный путь</summary><div id="bio58"></div></details>
-<details id="familydetail"><summary>Семья и дом</summary><div id="residentfamily"></div></details>
-<details id="skilldetail"><summary id="skilltitle">Навыки</summary><div id="residentskills"></div></details>
-<details id="residentsettings"><summary>Характер и личный промт</summary>
-<label for="style">Поведение по правилам</label><select id="style">
+<section class="residentNow61"><h3>Сейчас</h3><div id="residenttask" class="residenttask"></div><div id="details"></div></section>
+<details id="residentSkills61"><summary>Навыки и семья</summary>
+<h3 id="skilltitle">Навыки</h3><div id="residentskills"></div>
+<h3>Семья и дом</h3><p id="residentPlace61"></p><div id="residentfamily"></div>
+<section class="craft58"><b id="stage58"></b><div id="load58"></div><progress id="mass58" max="1" value="0"></progress><p id="job58"></p></section>
+</details>
+<details id="residentLife61"><summary>Личность и память</summary>
+<label for="style">Стиль жителя</label><select id="style">
 <option value="careful">Осторожность</option><option value="steady">Баланс</option><option value="driven">Упорство</option></select><small id="threshold"></small>
-<p id="guide50"></p><div id="personal51"></div><label for="profile">Характер и личный промт</label><textarea id="profile" maxlength="500" rows="4"></textarea>
-<small>Текст читает локальная Gemma. Без неё действуют правила.</small></details>
-<details id="memorydetail"><summary>Последние события</summary><div id="memory"></div></details>
+<h3>Сохранённое описание и инструкция</h3><p id="residentProfile61"></p>
+<label for="profile">Изменить этот текст</label><textarea id="profile" maxlength="500" rows="4"></textarea>
+<small>Это уже существующее поле: когда Gemma готовит личное наставление, в запрос могут попасть первые 160 символов. Текст не приказывает жителю действовать напрямую.</small>
+<p id="guide50"></p><div id="personal51"></div>
+<h3>Последние события</h3><div id="memory"></div>
+<h3>Жизненный путь</h3><div id="bio58"></div>
+</details>
 </div><div class="residentfooter"><p id="saved" role="status"></p><button id="save" disabled>Сохранить изменения</button></div></dialog>
 <dialog id="observer60" aria-labelledby="observer60-title">
 <div class="ob60-head"><h2 id="observer60-title">Поселение</h2><button id="observer60-close" type="button" aria-label="Закрыть обзор">×</button></div>
@@ -3946,8 +3969,7 @@ function el(tag,t,cls=''){const x=document.createElement(tag);x.className=cls;x.
 for(let i=0;i<12;i++)$('bar').append(el('i',''));
 const cargo=p=>p.pack58?.units?' · '+p.pack58.title+' ×'+p.pack58.units:'';
 function threshold(){
- const [r,h]={careful:[76,55],steady:[48,60],driven:[28,70]}[$('style').value];
- $('threshold').textContent='При выборе между работой и перерывом отдыхает при силах ≤ '+r+'%, ест при голоде ≥ '+h+'%.'
+ $('threshold').textContent='Стиль сохраняется и отображается, но не меняет правила голода, сна или отдыха.';
 }
 let populationFilter='all',baseProfile='',baseStyle='',residentSignature='',residentWorldKey=null;
 const residentCards=new Map();
@@ -3957,9 +3979,9 @@ const homeName=p=>p.home==null?'Без дома':'Дом № '+(p.home+1);
 const roleName=p=>p.age<16?(p.age<7?'Ребёнок':'Ученик'):
  [p.role,p.specialty&&p.specialty.toLocaleLowerCase('ru')!==p.role?.toLocaleLowerCase('ru')?p.specialty:''].filter(Boolean).join(' · ')||'Профессия не указана';
 const placeName=p=>p.where?.startsWith('home')?homeName(p):({forest:'Лес',mill:'Лесопилка',market:'Рынок',farm:'Ферма',site:'Стройка',river:'Река',mountain:'Горы',wild:'Дикий лес',ruins:'Руины',school:'Школа'}[p.where]||'');
-function vital(name,val){
+function vital(name,val,reverse=false){
  const v=Math.max(0,Math.min(100,Math.round(val))),o=el('div','','vital'),m=el('div','','meter'),bar=el('i','');
- bar.style.width=v+'%';if(v<35)bar.classList.add('low');m.append(bar);o.append(el('span',name),el('strong',v+'%'),m);return o
+ bar.style.width=v+'%';if(reverse?v>=65:v<35)bar.classList.add('low');m.append(bar);o.append(el('span',name),el('strong',v+'%'),m);return o
 }
 function isDirty(){return $('profile').value!==baseProfile||$('style').value!==baseStyle}
 function updateSaveState(){ $('save').disabled=!state?.people.some(p=>p.id===editing)||!isDirty() }
@@ -3975,13 +3997,15 @@ function updateResidentCard(s){
  if(!p){$('residenttask').textContent='Житель больше не находится в поселении.';$('save').disabled=true;return}
  const active=s.people[s.active?.i]?.id===p.id?s.active:null;
  const facts=residentFacts61(p,active);
- const sig=JSON.stringify([facts,p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
+ const sig=JSON.stringify([facts,p.profile,residentArtKey61(p),p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
  if(sig===residentSignature)return;residentSignature=sig;
  $('name').textContent=p.name;
+ const art=$('residentPortrait61');if(art.dataset.id!==String(p.id)||art.dataset.key!==residentArtKey61(p)){art.replaceChildren(residentPortrait61(p));art.dataset.id=String(p.id);art.dataset.key=residentArtKey61(p)}
+ $('residentProfile61').textContent=p.profile||'Текст не задан.';
  const m51=p.mind51;
  $('personal51').replaceChildren(el('b',m51.aim),el('p',[m51.trait,m51.mood,'Близкий человек — '+m51.friend,'Частое дело — '+(m51.preferred||'пока нет')].join(' · ')),...(p.life51?.history||[]).slice(-3).reverse().map(t=>el('p',t)));
  if(p.lessons51?.length){
-  const notes=el('details','');notes.append(el('summary','Личная память · '+p.lessons51.length));
+  const notes=el('div','');notes.append(el('h3','Личная память · '+p.lessons51.length));
   for(const l of [...p.lessons51].reverse())notes.append(el('p','День '+l.day+' · '+l.advice),el('small',l.task+' · '+(l.result||l.obstacle||'нет подтверждения')));
   $('personal51').append(notes);
  }
@@ -3993,8 +4017,17 @@ function updateResidentCard(s){
  $('job58').textContent=(p.training59?'Обучение · '+p.training59.role+' '+p.training59.n+'/2 · ':'')+(p.feedback59||'')+' · '+(p.current_order?'Поручение · '+p.current_order+' · ':'')+(p.last_reason||'')+(p.guide50?' · Нова — '+p.guide50:'');
  $('bio58').replaceChildren(...[...(p.bio58||[])].reverse().map(t=>el('p',t)));
  $('residentmeta').textContent=roleName(p)+' · '+p.age+' лет · '+(p.sex==='m'?'Мужской':'Женский')+' · '+homeName(p)+(p.previous57?' · раньше '+p.previous57:'');
- $('residenttask').textContent=facts.label+': '+facts.action+(placeName(p)?' · '+placeName(p):'')+cargo(p)+(facts.blocker?' · Помеха работе: '+facts.blocker:'');
- $('details').replaceChildren(vital('Здоровье',p.health),vital('Силы',p.energy),vital('Сытость',100-p.hunger));
+ const main=$('residenttask');main.replaceChildren();
+ const item=(label,text)=>{if(!text)return;const row=el('p','');row.append(el('b',label+': '),document.createTextNode(text));main.append(row)};
+ item('Поручение',p.current_order||'Нет');
+ if(active?.label)item('Выполняет',active.label);
+ if(p.acted49)item('Последнее действие',p.action||'Нет записи');
+ else if(p.action&&!/^ожидает$/iu.test(p.action))item('Запись',p.action);
+ else if(!active?.label)item('Последнее действие','Пока не записано');
+ if(facts.waiting)item('Мешает',facts.blocker);
+ if(p.acted49&&p.last_reason&&p.last_reason!=='Пока нет решения')item('Почему тогда',p.last_reason);
+ $('details').replaceChildren(vital('Здоровье',p.health),vital('Силы',p.energy),vital('Голод',p.hunger,true));
+ $('residentPlace61').textContent=placeName(p)?'Место по записи: '+placeName(p):'';
  const children=s.people.filter(q=>q.parents.includes(p.id));
  $('residentfamily').replaceChildren(el('p',homeName(p)),el('p','Партнёр: '+(p.partner==null?'Нет':residentName(s,p.partner))),el('p','Родители: '+(p.parents.map(id=>residentName(s,id)).join(', ')||'Не указаны')),el('p','Дети: '+(children.map(q=>q.name).join(', ')||'Нет')),el('p','Монеты: '+p.coins));
  $('residentfamily').append(el('p','Причина действия: '+p.last_reason));
@@ -4015,7 +4048,7 @@ function editById(id){
  const p=state?.people.find(q=>q.id===id);if(!p)return;
  editing=id;residentSignature='';baseProfile=p.profile;baseStyle=p.style;
  $('style').value=p.style;threshold();$('profile').value=p.profile;$('saved').textContent='';
- for(const key of ['familydetail','skilldetail','residentsettings','memorydetail'])$(key).open=false;
+ for(const key of ['residentSkills61','residentLife61'])$(key).open=false;
  residentViewport();$('edit').showModal();$('residentbody').scrollTop=0;updateResidentCard(state)
 }
 function edit(i){const p=state?.people[i];if(p)editById(p.id)}
@@ -4039,11 +4072,60 @@ function residentFacts61(p,active){
  return {label:live?'Сейчас':p.acted49?'Последнее':'Запись',action:live||action,
          blocker,waiting:!!blocker&&!live&&!resting};
 }
+// Decorative, offline code-native artwork. The founder marker does not
+// depend on profession, which may change, and a namesake gets a role emblem.
+function residentArtKey61(p){
+ if(p.id===0&&p.name==='Торен'&&p.sex==='m'&&p.birth_day===-10&&p.parents?.length===0)return 'toren';
+ if(p.age<16)return 'sprout';
+ return {'лесоруб':'forest','строитель':'home','фермер':'grain','торговец':'market','рыбак':'river','учитель':'book','лекарь':'leaf'}[p.specialty]||
+     {'лесоруб':'forest','строитель':'home','фермер':'grain','торговец':'market','рыбак':'river'}[p.role]||'resident';
+}
+function residentPortrait61(p){
+ const key=residentArtKey61(p);
+ const accents=['#d3b47b','#a4c3ae','#c4ae91','#9ab6bf','#c7a292'];
+ const accent=accents[(Math.abs(p.id)||0)%accents.length];
+ const ns='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.dataset.portrait=key;
+ function shape(tag,props){
+  const node=document.createElementNS(ns,tag);for(const [name,value] of Object.entries(props))node.setAttribute(name,value);
+  svg.append(node);
+ }
+ const path=(d,fill)=>shape('path',{d,fill});
+ shape('rect',{width:64,height:64,rx:9,fill:'#253e34'});
+ shape('circle',{cx:32,cy:30,r:26,fill:key==='toren'?'#7c8b64':'#345448'});
+ path('M0 55 16 39 32 49 47 31 64 49V64H0Z','#1a322a');
+ if(key==='toren'){
+  path('M2 46 13 29h-5l9-13 8 13h-4l10 17H2Zm40 1 8-15h-4l8-14 8 14h-4l6 15Z','#354b39');
+  path('M4 64q2-16 18-22l8-3 15 5q13 4 16 20Z','#27372b');
+  path('M14 64l10-18 10-4 15 8 3 14Z','#6c7859');
+  path('M27 34h13v12l-8 9-7-7Z','#aa7758');
+  path('M20 20q1-11 13-12 13 0 15 13l-2 17-8 9-12-4-7-12Z','#5b4637');
+  path('M25 20q9-6 18 0l1 11-6 9-9-2-5-7Z','#c99971');
+  path('M20 24l1-9 7-7 11 1 6 4 3 11-7-5-10-3-6 6-5 8Z','#42362c');
+  path('M27 31l4 5 7 1 5-5-2 9-7 4-7-4Z','#624c3c');
+  path('M27 24h5v2h-5Zm10 0h5v2h-5Z','#302f27');
+  path('M32 26h3l1 7-4-1Zm-7 18 9 8 10-7 4 6-14 8-12-9Z','#a98b58');
+  return svg;
+ }
+ const emblems={
+  forest:'M32 13 21 30h6L17 43h13v8h4v-8h13L37 30h6Z',
+  home:'M12 30 32 15l20 15-3 5-17-13-17 13Zm8 6 12-9 12 9v15H34V39h-5v12H20Z',
+  grain:'M31 22h3v30h-3Zm3 7c9-2 12-6 13-12-7 1-12 5-13 12Zm-4 6c-8-1-12-5-13-12 7 1 12 5 13 12Zm4 5c8-1 12-5 13-12-7 1-12 5-13 12Zm-4 8c-9-2-12-6-13-12 7 1 12 5 13 12Z',
+  market:'M14 27h36l-4-10H18Zm3 6h4v17h-4Zm26 0h4v17h-4ZM15 49h34v4H15Zm11-15h12v12H26Z',
+  river:'M12 34c12-12 19-11 29-4l9-5v18l-9-5c-10 7-17 8-29-4Zm8 1h3v-3h-3Z',
+  book:'M13 17q10-2 17 4v30q-7-5-17-3Zm38 0q-10-2-17 4v30q7-5 17-3Z',
+  leaf:'M17 40q2-13 13-15 3-12 19-11-1 21-13 29-11 7-19-3Zm2 11 16-16-3-3-16 16Z',
+  sprout:'M30 29q-15-1-15-14 14 0 17 12 4-12 17-12 0 13-15 14v20h-4Z',
+  resident:'M24 24a8 8 0 1 1 16 0 8 8 0 1 1-16 0ZM16 50q1-15 16-15t16 15Z'
+ };
+ path(emblems[key],accent);return svg;
+}
 function residentCard(p,active){
  let card=residentCards.get(p.id);
  if(!card){const b=el('button','','person');b.type='button';b.onclick=()=>editById(p.id);card={b,sig:''};residentCards.set(p.id,card)}
  const f=residentFacts61(p,active),role=roleName(p);
- const sig=JSON.stringify([p.name,role,f]);
+ const sig=JSON.stringify([p.name,role,f,residentArtKey61(p)]);
  if(card.sig!==sig){
   card.sig=sig;card.b.classList.toggle('current',!!active);
   const line=el('span','','residentline61');
@@ -4056,7 +4138,8 @@ function residentCard(p,active){
    action.append(blocked);
   }
   body.append(line,action);
-  card.b.replaceChildren(body);
+  const art=el('span','','residentArt61');art.setAttribute('aria-hidden','true');art.append(residentPortrait61(p));
+  card.b.replaceChildren(art,body);
  }
  return card.b
 }
