@@ -18,6 +18,11 @@ jobs:
           python-version: '3.12'
       - name: Fictional raid rules and watch shift boundaries
         run: NOVA_WOLF_SOURCE="$GITHUB_WORKSPACE/GENESIS/NOVA61.py" python GENESIS/tests/test_watch_boundary.py
+      - name: Resident memo real facts and unchanged base protocol
+        run: |
+          git fetch --depth=1 origin 7cad220f2e1d0d711b3d321b1dcf8768bf55602d
+          git show FETCH_HEAD:GENESIS/NOVA61.py > "$RUNNER_TEMP/nova61-compact-base.py"
+          python GENESIS/tests/test_resident_memo.py "$RUNNER_TEMP/nova61-compact-base.py" GENESIS/NOVA61.py
       - name: Install Chromium for offline loopback smoke
         run: |
           python -m pip install 'playwright==1.54.0'
