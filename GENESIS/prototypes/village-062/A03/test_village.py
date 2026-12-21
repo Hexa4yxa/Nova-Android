@@ -167,6 +167,18 @@ def browser_checks(g, states, url, screens):
                     walls[label]=digest
                 if label in ('start','town'):
                     page.wait_for_function('() => mapPeople.length===4 && mapPeople.every(p=>!p.walking)')
+                    if width==412:
+                        # Verify the bottom strip has actual scenery, not a flat fill.
+                        assert page.evaluate("""async () => {
+                            const img=new Image();
+                            img.src=getComputedStyle($('mapwrap')).backgroundImage.slice(5,-2);
+                            await img.decode();
+                            const c=document.createElement('canvas');c.width=600;c.height=1;
+                            const ctx=c.getContext('2d');ctx.drawImage(img,0,-921);
+                            const data=ctx.getImageData(0,0,600,1).data;
+                            const green=data.filter((_,idx)=>idx%4===1);
+                            return Math.max(...green)-Math.min(...green)>15
+                        }""")
                     if screens:
                         page.screenshot(path=str(screens/f'{label}-{width}.png'))
                         page.locator('#map').screenshot(path=str(screens/f'map-{label}-{width}.png'))

@@ -29,7 +29,7 @@ const village03 = (() => {
       shade.addColorStop(0,'#14352d');shade.addColorStop(.53,'#183833ad');shade.addColorStop(1,'#1425364d');
       c.fillStyle=shade;c.fillRect(0,0,W,220);
       const source=river?stream:valley;
-      c.save();c.translate(0,900);c.transform(1,0,-.37,-1,0,0);
+      c.save();c.translate(0,900);c.transform(1,0,-.37,1,0,0);c.translate(0,220);c.scale(1,-1);
       c.drawImage(source,0,source.height-122,source.width,122,0,0,W,220);
       c.drawImage(source,source.width-3,source.height-122,3,122,W,0,85,220);
       c.restore();
