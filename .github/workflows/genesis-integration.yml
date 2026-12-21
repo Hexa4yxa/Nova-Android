@@ -1,0 +1,59 @@
+name: GENESIS integrated candidate
+on:
+  pull_request:
+    branches: [genesis/qa-idle-061, genesis/develop]
+    paths: ['GENESIS/NOVA61.py', 'GENESIS/tests/**', '.github/workflows/genesis-integration.yml']
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install test tools and Chromium
+        run: |
+          python -m pip install -r GENESIS/tests/requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - name: Test full source, installer archive, migration and rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-output
+          {
+            d="$(mktemp -d)"
+            trap 'rm -rf "$d"' EXIT
+            base="$PWD/GENESIS/baseline/NOVA60.py"
+            candidate="$PWD/GENESIS/NOVA61.py"
+            printf '%s  %s\n' '1ecfbfd64b83006a0ee285573d239b6378242b9589f7a05d8cdecdafceadcbef' "$base" | sha256sum -c -
+            sha256sum "$candidate"
+            NOVA_HOUSING_SOURCE="$candidate" python GENESIS/tests/test_family_housing.py
+            NOVA_TIME_SOURCE="$candidate" python GENESIS/tests/test_time_gemma.py
+            NOVA_IDLE_SOURCE="$candidate" python GENESIS/tests/test_idle_handoff.py
+            NOVA_STRATEGY_SOURCE="$candidate" python GENESIS/tests/test_housing_strategy_acceptance.py
+            NOVA_HYPOTHESIS_SOURCE="$candidate" python GENESIS/tests/test_hypothesis_regression.py
+            python GENESIS/tests/test_v60_compatibility.py "$base" "$candidate"
+            python GENESIS/tests/package_termux.py "$candidate" "$d/candidate.zip"
+            python GENESIS/tests/package_termux.py "$candidate" "$d/repro.zip"
+            cmp "$d/candidate.zip" "$d/repro.zip"
+            python GENESIS/tests/test_zip_install.py "$base" "$candidate" "$d/candidate.zip"
+          } 2>&1 | tee qa-output/integration.txt
+      - name: Play the integrated UI at 360×720
+        shell: bash
+        run: |
+          set -o pipefail
+          python GENESIS/tests/gameplay_smoke.py GENESIS/NOVA61.py --observer 2>&1 | tee qa-output/browser.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: genesis-integrated-qa
+          path: qa-output/*.txt
+          if-no-files-found: ignore
+          retention-days: 7
