@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import argparse
+import copy
 import queue
 import tempfile
 import threading
@@ -50,6 +51,9 @@ with tempfile.TemporaryDirectory() as d:
                     page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
                     page.goto(url,wait_until='domcontentloaded')
                     expect(page.locator('#status')).to_contain_text('Пауза')
+                    expect(page.locator('#resetzoom')).to_have_text('Сброс вида')
+                    expect(page.locator('#observer60-open')).to_have_text('Сводка поселения')
+                    assert page.locator('#pane-world #recoverMap').count()==0
                     assert page.locator('#pane-world #ask').count()==0
                     expect(page.locator('#ask')).not_to_be_visible()
                     expect(page.locator('#stockBoards61')).to_have_text('6 склад')
@@ -134,6 +138,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#stats')).not_to_be_visible()
                     page.keyboard.press('Escape')
                     expect(full).to_have_text('Экран')
+                    expect(page.locator('#resetzoom')).to_have_text('Сброс вида')
                     expect(page.locator('#stats')).to_be_visible()
                     page.locator('[data-tab=work]').click()
                     expect(page.locator('#work')).to_contain_text('Дом № 1')
@@ -210,9 +215,43 @@ with tempfile.TemporaryDirectory() as d:
                     for export in ('/mind','/report','/ai-audit','/test'):
                         result=page.request.get(url+export)
                         assert result.ok and result.headers['content-type'].startswith('text/plain'), (export,result.status)
+                    with g.lock:
+                        residents=copy.deepcopy(g.s['people'])
+                        template=next(q for q in residents if q['role']=='фермер')
+                        builder=next(q for q in residents if q['role']=='строитель')
+                        builder.update(action='Уложить доски',acted49='14:20',day_off=False,carry=0)
+                        seed=copy.deepcopy(builder)
+                        for i in range(5,22):
+                            newcomer=copy.deepcopy(seed if i==20 else template)
+                            newcomer.update(id=96+i,name=f'Проверка {i}',age=31,home=None,parents=[],
+                                            partner=None,mentor=None,carry=0,action='Спать дома' if i==20 else 'Доставил еду')
+                            residents.append(newcomer)
+                        update(people=residents[:-1],boards=0,frame58=True,done=False,houses=0,house_levels=[])
+                    page.locator('[data-tab=people]').tap()
+                    cards=page.locator('#pane-people .person')
+                    expect(cards).to_have_count(20)
+                    update(people=residents)
+                    expect(cards).to_have_count(21)
+                    expect(page.locator('#residentfilters61')).not_to_have_attribute('open','')
+                    page.locator('#peoplequery').fill('Проверка 21')
+                    expect(cards).to_have_count(1)
+                    expect(cards.first).to_contain_text('Проверка 21')
+                    cards.first.tap()
+                    expect(page.locator('#edit')).to_be_visible()
+                    expect(page.locator('#name')).to_have_text('Проверка 21')
+                    page.locator('#close').tap()
+                    page.locator('#peoplequery').fill('')
+                    page.locator('#peoplestatus').select_option('blocked')
+                    expect(cards).to_have_count(1)
+                    expect(cards.first).to_contain_text('Жду доски с лесопилки')
+                    expect(cards.first).not_to_contain_text('Проверка 20')
+                    page.locator('[data-tab=more]').tap()
+                    expect(page.locator('#pane-more #recoverMap')).to_have_text('Восстановить карту')
+                    page.locator('#recoverMap').tap()
+                    expect(page.locator('#quality')).to_have_value('eco')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal and HTTP exports passed')
+                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI, Journal, residents, recovery and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
