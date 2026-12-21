@@ -1,0 +1,87 @@
+--- a/GENESIS/NOVA62.py
++++ b/GENESIS/NOVA62.py
+@@ -3833,6 +3833,9 @@
+ .workai61 #roster > div{padding:6px 2px}.workai61 .waBadge61{padding:2px 6px;border:1px solid #8f774b;border-radius:6px;color:#f1d59b}
+ </style><style>.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
+ #observer60-open{order:3;flex:none;align-self:stretch;text-align:left;min-height:36px;margin:0 2px;padding:4px 9px;border-color:#776545;background:linear-gradient(110deg,#213c32,#1b3028);color:#ffe4a8;font-size:12px;font-weight:650}
++#settlementPulse62{order:3;flex:none;min-width:0;margin:0 3px;color:#b9cec3;font-size:11px;line-height:1.2;overflow-wrap:anywhere}
++#settlementPulse62 b{color:#ead09f;font-weight:650}
++#pane-world:fullscreen #settlementPulse62,#pane-world.map-focus #settlementPulse62{display:none}
+ #observer60-open::after{content:'›';float:right;font-size:16px}
+ #pane-world:fullscreen #observer60-open,#pane-world.map-focus #observer60-open{display:none}
+ #observer60{width:min(calc(100% - 20px),480px);max-width:none;max-height:calc(100dvh - 20px);padding:12px;border:1px solid #8c7951;background:radial-gradient(ellipse at top left,#2c4739,#142822 57%);overflow:auto;overflow-wrap:anywhere}
+@@ -3949,7 +3952,7 @@
+ <body><main><div id="appbar"><header><div id="buildHeadline62"><h1><span>NOVA</span>Живой мир</h1><small id="buildBadge62">v__NOVA_VERSION__ · __NOVA_BUILD__</small></div><div id="version"></div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
+ <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
+ <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
+-<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Сводка поселения</button><div id="stats" aria-label="Краткие запасы">
++<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Сводка поселения</button><p id="settlementPulse62" aria-live="polite" aria-atomic="true" hidden><b>Сделано:</b> <span id="settlementDone62"></span> · <b>Дальше:</b> <span id="settlementNext62"></span></p><div id="stats" aria-label="Краткие запасы">
+ <div><small>Еда</small><b id="stockFood61">—</b></div><div><small>Брёвна</small><b id="stockWood61">—</b></div>
+ <div class="stockBuild61"><small>Доски</small><b id="stockBoards61">—</b><small id="stockBoardsRoad61"></small></div>
+ <button id="openStores61" type="button">Все запасы</button></div></div></section>
+@@ -5132,6 +5135,57 @@
+  $('milestone61-steps').replaceChildren(...v.steps.map(([ok,label])=>el('li',(ok?'Готово · ':'Не хватает · ')+label,ok?'mileDone61':'mileTodo61')));
+ }
+ 
++// Completion evidence comes from logged work, not from commitments or materials.
++function settlementPulse62(s){
++ const log=s.log||[], people=s.people||[];
++ const day=s.day+1;
++ const homes=people.concat(s.dead||[]).flatMap(p=>(p.bio58||[]).flatMap(raw=>{
++  const hit=/^День (\d+) · \d+ лет · Завершён дом №(\d+)$/.exec(raw);
++  return hit&&Number(hit[2])<=s.houses&&Number(hit[1])<=day?[{day:Number(hit[1]),home:Number(hit[2])}]:[];
++ })).sort((a,b)=>b.day-a.day||b.home-a.home);
++ const projects=s.projects||[];
++ const doneTech=projects.filter(d=>d.done&&Number.isSafeInteger(d.finished_turn)&&d.finished_turn<s.turn)
++  .sort((a,b)=>b.finished_turn-a.finished_turn);
++ let done='Нет подтверждённых завершений';
++ for(const row of log){
++  const roof=/^Улучшение · Дом № (\d+) · ([23]) этажа, [68] мест$/.exec(row);
++  if(roof&&s.house_levels[Number(roof[1])-1]>=Number(roof[2])){
++   done='Ранее: '+(roof[2]==='3'?'третий':'второй')+' этаж дома №'+roof[1]+' готов';break;
++  }
++  const house=/^\d+ · [^·]+ · [^·]+ — [^·]* · Дом готов(?=$| · | \()/.test(row);
++  if(house&&homes.length){
++   const h=homes[0];
++   done='Дом №'+h.home+' готов · день '+h.day;break;
++  }
++  const tech=doneTech.find(d=>row==='Открытие · '+d.item);
++  if(tech){done='Ранее: создано «'+tech.item+'»';break;}
++ }
++ if(done==='Нет подтверждённых завершений'&&homes.length){
++  const h=homes[0];done='Дом №'+h.home+' готов · день '+h.day;
++ }
++ let next='Следующий проект ещё не выбран';
++ const d=s.community_build;
++ if(s.active?.act==='build'&&s.done&&s.defense&&s.damage>0){
++  next='Ремонт ограды';
++ }else if((!s.done||s.expand)&&(s.frame58||s.progress>0)){
++  next='Дом №'+(s.houses+1)+' · '+s.progress+'/12 досок';
++ }else if(d&&Number.isSafeInteger(d.cost)&&d.cost>d.progress&&Number.isSafeInteger(d.progress)&&d.progress>=0){
++  const title=d.kind==='floor'&&Number.isInteger(d.home)?(d.level===3?'Третий':'Второй')+' этаж дома №'+(d.home+1):
++   {school:'Школа',storehouse:'Склад',yard:'Учебный двор'}[d.kind];
++  if(title)next=title+' · '+d.progress+'/'+d.cost+' досок';
++ }else{
++  const d=projects.find(d=>!d.done&&!d.archived&&d.item&&people.some(p=>p.id===d.id));
++  if(d)next=(d.progress>0?'В работе: ':'В очереди: ')+'«'+d.item+'»';
++ }
++ return [done,next];
++}
++function renderSettlementPulse62(s){
++ const words=settlementPulse62(s);
++ for(const [i,id] of ['settlementDone62','settlementNext62'].entries()){
++  const p=$(id);if(p.textContent!==words[i])p.textContent=words[i];
++ }
++ $('settlementPulse62').hidden=false;
++}
+ let observer60Sig='';
+ function renderObserver60(s){
+  const d=$('observer60');
+@@ -5358,6 +5412,7 @@
+  renderMind(s);
+  state=s;
+  renderScreen61(s);
++ renderSettlementPulse62(s);
+  renderObserver60(s);
+  updateAudio(s);
+  if(!$('agentprofile').dataset.loaded){$('agentprofile').value=s.council_profiles[$('agent').value];$('agentprofile').dataset.loaded='1'}
