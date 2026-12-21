@@ -325,6 +325,14 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#residentbody > details')).to_have_count(2)
                     expect(page.locator('#residentSkills61')).not_to_have_attribute('open','')
                     expect(page.locator('#residentLife61')).not_to_have_attribute('open','')
+                    first_view=page.locator('#residentbody').evaluate("""b => {
+                      const body=b.getBoundingClientRect();
+                      return {viewport:b.clientHeight, content:b.scrollHeight,
+                          statsVisible:document.querySelector('#details').getBoundingClientRect().bottom<=body.bottom+1,
+                          foldsVisible:document.querySelector('#residentLife61').getBoundingClientRect().bottom<=body.bottom+1};
+                      }""")
+                    print('LAYOUT',width,'CARD',first_view,flush=True)
+                    assert first_view['statsVisible'] and first_view['foldsVisible'],first_view
                     if screens:page.screenshot(path=str(screens/f'resident-{width}.png'))
                     page.locator('#residentSkills61 > summary').tap()
                     expect(page.locator('#residentfamily')).to_contain_text('Дети: Проверка 21')
