@@ -745,6 +745,31 @@ def work58(p):
     if not trade and k!='Каркас' and p['role'] not in ('торговец','строитель') and any(q['role'] in ('строитель','торговец') for q in adults()):return
     dest='site' if k=='Каркас' else 'mill' if verb=='создать' else sites58()[k][0]
     return ('field:'+act,verb.capitalize()+' · '+k,dest)
+# Shared rank labels are a presentation of existing scores, not new unlocks.
+SKILL_RANKS61=((0,'Новичок'),(20,'Ученик'),(40,'Умелец'),(75,'Мастер'))
+
+def routine_skill_gain61(p,key,raw_gain):
+    # Consume the same work budget across bands. Splitting threshold crossings
+    # makes both the ending score and the diminishing gain monotonic at ranks.
+    old=p['skill'].get(key,0)
+    if old>=100 or raw_gain<=0:
+        return 0
+    score=old
+    budget=raw_gain
+    bands=((SKILL_RANKS61[2][0],1.0),(SKILL_RANKS61[3][0],.75),(100,.5))
+    if p['age']<16: bands=((100,1.0),)
+    for end,rate in bands:
+        if score>=end: continue
+        cost=(end-score)/rate
+        if budget<=cost:
+            score+=budget*rate
+            break
+        score=end
+        budget-=cost
+    score=max(old,min(100,round(score,8)))
+    p['skill'][key]=score
+    return round(score-old,8)
+
 def do58(p,a):
     if a=='unload58':
         k=p.pop('parcel58');n=p['carry'];p['carry']=0;p['cargo_role']=p['role']
@@ -762,7 +787,7 @@ def do58(p,a):
         s['wild58'][k]-=n
         p.update(parcel58=k,carry=n,cargo_role='добыча')
         skill=next((r for r,v in FIELD58.items() if v==k),'собиратель')
-        p['skill'][skill]=min(100,p['skill'].get(skill,0)+1)
+        routine_skill_gain61(p,skill,1)
         return 'Добыча · '+k+' ×'+str(n)
     if not ready58(k):raise ValueError('Не хватает материалов')
     for x,n in recipe58(k).items():add58(x,-n)
@@ -1756,8 +1781,7 @@ def apply(p,a,label):
     elif a=='smelt': s['ore']-=2; s['wood']-=1; s['iron']+=1; note('Получено железо: 1')
     elif a=='train50':
         p['training50']=s['day']
-        gain=min(2 if 'yard' in s['sites50'] else 1,100-p['skill'].get(r,0))
-        p['skill'][r]=p['skill'].get(r,0)+gain
+        gain=routine_skill_gain61(p,r,2 if 'yard' in s['sites50'] else 1)
         label+=f' +{gain:g}'
     elif a=='plant': s['trees']+=1
     elif a.startswith('role:'): p['role']=a.split(':',1)[1]
@@ -1826,7 +1850,7 @@ def apply(p,a,label):
     if a not in ('eat','rest','wait','learn','care','play','day_off','social','intro','literacy','apprentice','practice'): p['energy']=max(0,p['energy']-(8 if (a=='smelt' and p.get('specialty')=='кузнец') or (a=='build' and p.get('specialty')=='каменщик') else 12))
     skill={'cut':'лесоруб','deliver':'лесоруб','saw':'плотник','farm':'фермер','supply':'фермер','build':'строитель','smelt':'металлург','exp_search':'исследователь','guard':'страж'}.get(a)
     if skill and p['age']>=16:
-        p['skill'][skill]=min(100,p['skill'].get(skill,0)+0.2)
+        routine_skill_gain61(p,skill,.2)
         if p.get('aid',0)>0:
             p['aid']-=1; p['energy']=min(100,p['energy']+4); label+=' · помощь ученика'
     return label
@@ -3225,6 +3249,7 @@ def view():
     return dict(
         s,
         people=people,families59=families59(),steps59=display59(),brief58=brief58(),db58=db58(),
+        skill_ranks61=SKILL_RANKS61,
         busy=busy,
         lab54=lab54,testing54=testing54,sync_status=status53(),speed=rate51(),actual51=rate51(),metrics51=metrics51(),forecast51=economics51(),adaptive_interval=round(adaptive_interval(),1),
         waiting_clock53=council_clock_held53(),
@@ -3528,6 +3553,11 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #edit .residentbody>details>summary{min-height:32px}
 #edit #residentProfile61{white-space:pre-wrap;overflow-wrap:anywhere;background:#152a23;border-left:2px solid #8f7951;padding:5px 8px;color:#d9e8dc;font-size:13px}
 #edit #threshold{display:block;color:#b4cabc;margin:4px 0}
+#edit .skillLine61{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px}
+#edit .skillName61{flex:1 1 85px;min-width:0;overflow-wrap:anywhere}
+#edit .skillRank61{flex:none;border:1px solid #566d58;background:#243d31;color:#ecdaa9;border-radius:8px;padding:1px 6px;font-size:11px;line-height:1.3}
+#edit .skillPoints61{flex:none;color:#d3e6d5;font-variant-numeric:tabular-nums}
+#edit #residentSkillRanks61{font-size:12px;color:#b8cbbc;margin:8px 0;overflow-wrap:anywhere}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3612,7 +3642,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <div class="residentbody" id="residentbody">
 <section class="residentNow61"><h3>Сейчас</h3><div id="residenttask" class="residenttask"></div><div id="details"></div></section>
 <details id="residentSkills61"><summary>Навыки и семья</summary>
-<h3 id="skilltitle">Навыки</h3><div id="residentskills"></div>
+<h3 id="skilltitle">Навыки</h3><div id="residentskills"></div><p id="residentSkillRanks61" hidden></p>
 <h3>Семья и дом</h3><p id="residentPlace61"></p><div id="residentfamily"></div>
 <section class="craft58"><b id="stage58"></b><div id="load58"></div><progress id="mass58" max="1" value="0"></progress><p id="job58"></p></section>
 </details>
@@ -4059,13 +4089,32 @@ function residentViewport(){
 }
 window.visualViewport?.addEventListener('resize',residentViewport);
 window.visualViewport?.addEventListener('scroll',residentViewport);
+// Rank thresholds are supplied by the live read-only view, never duplicated here.
+function renderResidentSkills61(p,s){
+ const skill=Object.entries(p.skill||{});
+ const ranks=Array.isArray(s.skill_ranks61)?s.skill_ranks61:[];
+ $('skilltitle').textContent='Навыки · '+skill.length;
+ const guide=$('residentSkillRanks61');
+ guide.hidden=!ranks.length;
+ guide.textContent=ranks.length?'Ранги по баллам: '+ranks.map(([min,title])=>title+' с '+min).join(' · ')+'.':'';
+ const rows=skill.map(([name,val])=>{
+  const data=Number.isFinite(val)?val:null;
+  const rank=data===null?null:[...ranks].reverse().find(([min])=>data>=min);
+  const row=el('div','','residentSkill61'),line=el('div','','skillLine61'),meter=el('div','','meter'),bar=el('i','');
+  line.append(el('span',name,'skillName61'),el('span',data===null?'—':String(data).replace('.',',')+' балл.','skillPoints61'));
+  if(rank)line.append(el('span',rank[1],'skillRank61'));
+  bar.style.width=Math.max(0,Math.min(100,data??0))+'%';meter.append(bar);row.append(line,meter);
+  return row;
+ });
+ $('residentskills').replaceChildren(...(rows.length?rows:[el('p','Навыков пока нет')]));
+}
 function updateResidentCard(s){
  if(!$('edit').open)return;
  const p=s.people.find(q=>q.id===editing);
  if(!p){$('residenttask').textContent='Житель больше не находится в поселении.';$('save').disabled=true;return}
  const active=s.people[s.active?.i]?.id===p.id?s.active:null;
  const facts=residentFacts61(p,active);
- const sig=JSON.stringify([facts,p.profile,residentArtKey61(p),p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
+ const sig=JSON.stringify([facts,p.profile,residentArtKey61(p),s.skill_ranks61,p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
  if(sig===residentSignature)return;residentSignature=sig;
  $('name').textContent=p.name;
  const art=$('residentPortrait61');if(art.dataset.id!==String(p.id)||art.dataset.key!==residentArtKey61(p)){art.replaceChildren(residentPortrait61(p));art.dataset.id=String(p.id);art.dataset.key=residentArtKey61(p)}
@@ -4107,8 +4156,7 @@ function updateResidentCard(s){
  if(p.day_off)$('residentfamily').append(el('p','Сегодня выходной (кроме срочных дел)'));
  if(p.id===s.elder)$('residentfamily').append(el('p','Избран старостой'));
  if(p.mentor!=null)$('residentfamily').append(el('p','Наставник: '+residentName(s,p.mentor)));
- const skill=Object.entries(p.skill||{});$('skilltitle').textContent='Навыки · '+skill.length;
- $('residentskills').replaceChildren(...(skill.length?skill.map(([name,val])=>{const o=el('div',''),m=el('div','','meter'),bar=el('i','');bar.style.width=Math.max(0,Math.min(100,val))+'%';m.append(bar);o.append(el('span',name+' · '+Math.round(val)+'%'),m);return o}):[el('p','Навыков пока нет')]));
+ renderResidentSkills61(p,s);
  $('memory').replaceChildren(...(p.memory.length?p.memory.slice(-8).reverse().map(t=>el('p',t)):[el('p','Пока нет записей')]));
  updateSaveState()
 }
