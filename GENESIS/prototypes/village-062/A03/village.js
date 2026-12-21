@@ -8,6 +8,25 @@ const village03 = (() => {
     });
   }
   Promise.all([load(atlas,'@VILLAGE@'),load(valley,'@VALLEY@')]).then(()=>{
+    // Fill letterboxing with scenery only. No new hit targets or zoom changes.
+    const wrap=canvas.parentElement;
+    if(wrap){
+      const sky=document.createElement('canvas');
+      sky.width=W;sky.height=H+440;
+      const c=sky.getContext('2d');
+      c.drawImage(valley,0,0,W,H+440);
+      c.save();c.translate(0,220);c.scale(1,-1);
+      c.drawImage(valley,0,0,valley.width,340,0,0,W,174);
+      c.restore();
+      const shade=c.createLinearGradient(0,0,0,220);
+      shade.addColorStop(0,'#14352d');shade.addColorStop(.53,'#183833ad');shade.addColorStop(1,'#14253629');
+      c.fillStyle=shade;c.fillRect(0,0,W,220);
+      c.drawImage(valley,0,valley.height-250,valley.width,250,0,900,W,220);
+      const low=c.createLinearGradient(0,900,0,1120);
+      low.addColorStop(0,'#09261e82');low.addColorStop(1,'#0b1f1b');
+      c.fillStyle=low;c.fillRect(0,900,W,220);
+      wrap.style.background='center center / 100% auto no-repeat url("'+sky.toDataURL('image/webp',.74)+'") #122c24';
+    }
     ready=true; last='';
     if(state)draw(state);
   }).catch(()=>{canvas.dataset.a03='fallback'});
@@ -109,6 +128,9 @@ const village03 = (() => {
     if(s.houses)return 'house';
     return s.frame58||s.progress>0?'frame':'empty';
   }
+  function active(s,k){
+    return s.projects.some(p=>p.tech_id===k && p.done && !p.archived);
+  }
   function paint(s){
     const r=rng(45173), layers=[], homes=[];
     const add=(...args)=>layers.push(args);
@@ -125,15 +147,21 @@ const village03 = (() => {
       else{oval(x,y,5,3,'#6f441a');oval(x,y-2,4,2,'#edbc72')}
     }
     // Permanent places in NOVA62.places. No simulated crop age or yield.
-    // Short mill race below the wheel. No second navigable river.
-    for(const [w,h,c] of [[31,10,'#746744'],[29,9,'#488473'],[24,7,'#5caa9c']])
-      oval(220,93,w,h,c,-.08);
-    for(let i=0;i<8;i++){
-      const t=i*.6;
-      stone(207+Math.sin(t)*16,94+Math.cos(t)*8,.29+.14*Math.cos(i),'#96988a');
+    const water=active(s,'wheel_mill52');
+    if(water){
+      // Short mill race below the wheel. No second navigable river.
+      for(const [w,h,c] of [[31,10,'#746744'],[29,9,'#488473'],[24,7,'#5caa9c']])
+        oval(220,93,w,h,c,-.08);
+      for(let i=0;i<8;i++){
+        const t=i*.6;
+        stone(207+Math.sin(t)*16,94+Math.cos(t)*8,.29+.14*Math.cos(i),'#96988a');
+      }
+      for(let i=0;i<5;i++)oval(212+i*5,95+i%3,3,.58,'#ceeee7b3');
+      add(4,279,112,127,118);
+    }else{
+      // The ordinary mill has a timber shed, no waterwheel technology.
+      add(10,279,109,110,104);
     }
-    for(let i=0;i<5;i++)oval(212+i*5,95+i%3,3,.58,'#ceeee7b3');
-    add(4,279,112,127,118);
     add(5,135,303,95,93);
     add(6,466,115,139,114);
     for(let j=0;j<Math.min(5,s.wood);j++)logPiece(355,105-j*6,.82);
@@ -162,22 +190,20 @@ const village03 = (() => {
       if(done){add(t,x,y,w,w);built.push(key)}
       else if(s.community_build?.kind===key&&s.community_build.progress>0)add(17,x,y,w,w*.8);
     }
-    // Reuse the game's completed-project categories. Pending or archived
-    // technology cards cannot create a finished workshop or a planted plot.
-    const projects=s.projects.filter(p=>p.done&&!p.archived).slice(-6);
-    projects.forEach((p,i)=>{
-      const x=89+i*82;
-      if(/мастерск|кузниц/i.test(p.item))add(10,x,400,51,51);
-      else if(/склад|амбар/i.test(p.item))add(8,x,400,51,51);
-      else if(p.effect==='food')add(6,x,396,55,50);
-      else if(p.effect==='defense')add(18,x,390,44,21);
-      else {stone(x,390,.85,'#a3a79d');box(x-9,377,18,4,'#c9b996')}
-    });
+    // The seed drill, watch and reinforcement do not create plots or walls.
+    const barn=active(s,'store'),irrigated=active(s,'irrigation');
+    if(barn)add(8,80,232,58,56);
+    if(irrigated)path([[401,78],[478,106],[532,58]],'#68b1ae',3);
     layers.sort((a,b)=>a[2]-b[2]).forEach(args=>structure(...args));
+    if(!water){
+      for(let i=0;i<3;i++)logPiece(252,104-i*6,.93);
+      path([[239,94],[274,94]],'#d7e3df',2.5);
+      path([[235,91],[241,91],[241,96],[235,96],[235,91]],'#965025',2);
+    }
     canvas.dataset.a02=stage(s);
     canvas.dataset.a02Fence=s.fence<=8?'absent':s.damage>0?'broken':'intact';
     canvas.dataset.a03=JSON.stringify({homes,frame,built,damaged,fence:s.fence,gate:s.gate,
-      closed:s.gate&&s.gate_closed,projects:projects.length,trees:s.trees});
+      closed:s.gate&&s.gate_closed,water,barn,irrigated,trees:s.trees});
   }
   function personArt(p,walking,s){
     if(!ready||p.age<16||p.age>=65)return false;
@@ -194,5 +220,5 @@ const village03 = (() => {
     if(p.id===s.elder)oval(0,-31,3,2,'#f9d471');
     g.restore();return true;
   }
-  return {get ready(){return ready},paint,personArt};
+  return {get ready(){return ready},paint,personArt,active};
 })();

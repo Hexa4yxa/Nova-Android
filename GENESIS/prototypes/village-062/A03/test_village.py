@@ -79,7 +79,29 @@ def villages(g):
         snap(kind)
     assert s['school'] and set(s['sites50'])=={'storehouse','yard'}
     s['trees']=18
+    def tech(key,done=True):
+        project=dict(g.tech_recipe(key),id=3,progress=0,done=done,goal='Тест')
+        s['projects'].append(project)
+        return project
+    tech('seed')
+    tech('watch')
+    tech('reinforce')
+    snap('no-extra-structures')
+    tech('irrigation')
+    snap('irrigated')
+    tech('store')
+    snap('barn')
+    tech('cart')
+    tech('saw')
+    s['regions']['river']['found']=True
+    mill=tech('wheel_mill52',False)
+    snap('river')
+    mill['done']=True
     snap('town')
+    mill['archived']=True
+    snap('archived')
+    mill['archived']=False
+    snap('restored')
     s['gate_closed']=True
     snap('closed')
     s.update(threat=1, clock_hours=18, fire=0, watch=0)
@@ -112,6 +134,7 @@ def browser_checks(g, states, url, screens):
             page.goto(url,wait_until='domcontentloaded')
             page.wait_for_function('() => !!canvas.dataset.a03 && canvas.dataset.a03!=="fallback"')
             assert page.evaluate('!labelsEnabled && !screen61 && zoom===1')
+            assert page.evaluate("getComputedStyle($('mapwrap')).backgroundImage.startsWith('url(')")
             camera=page.locator('#map').bounding_box()
             def pixels():
                 return page.evaluate("""() => {
@@ -127,7 +150,9 @@ def browser_checks(g, states, url, screens):
                 expected=dict(homes=s['house_levels'],frame=s['houses'] if s['frame58'] else -1,
                               built=(['school'] if s['school'] else [])+s['sites50'],
                               fence=s['fence'],gate=s['gate'],closed=s['gate'] and s['gate_closed'],
-                              damaged=s['damage'],trees=s['trees'],projects=0)
+                              damaged=s['damage'],trees=s['trees'],
+                              water=g.tech_active('wheel_mill52'),barn=g.tech_active('store'),
+                              irrigated=g.tech_active('irrigation'))
                 page.wait_for_function("""([expected,progress])=>{
                     const a=JSON.parse(canvas.dataset.a03);
                     return Object.keys(expected).every(k=>JSON.stringify(a[k])===JSON.stringify(expected[k]))
@@ -135,7 +160,7 @@ def browser_checks(g, states, url, screens):
                 }""",arg=[expected,(s['community_build'] or {}).get('progress',0)])
                 assert page.locator('#map').bounding_box()==camera,label
                 digest=sha256(pixels().encode()).hexdigest()
-                assert (last==digest)==(label=='pending'),label
+                assert (last==digest)==(label in ('pending','no-extra-structures')),label
                 last=digest
                 if label in ('closed','broken','repaired'):
                     walls[label]=digest

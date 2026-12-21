@@ -37,8 +37,9 @@ def build():
     edit('const step=walking&&s.running?', 'if(!village03.personArt(p,walking,s)){\n const step=walking&&s.running?')
     edit(" if(p.carry){g.save();g.translate(8,-4);", " }\n if(p.carry){g.save();g.translate(8,-4);")
     edit('const key=[visualMode,s.trees,', 'const key=[visualMode,village03.ready,s.frame58,s.trees,')
-    edit('[d.item,d.done]', '[d.item,d.done,d.archived,d.effect]')
+    edit('[d.item,d.done]', '[d.item,d.done,d.archived,d.tech_id]')
     edit("tag(460,329,s.done?'Дом':'Стройка'", "tag(460,315,s.done?'Дом':s.frame58||s.progress?'Каркас':'Участок'")
+    edit('function wheelFX(s){', "function wheelFX(s){if(village03.ready&&!village03.active(s,'wheel_mill52'))return;")
     edit("  oval(242,94,17,17,'#594b35');",
          "  g.save();if(village03.ready){g.translate(237,65);g.scale(.68,.93);g.translate(-242,-94)}"
          "oval(242,94,17,17,'#594b35');")
