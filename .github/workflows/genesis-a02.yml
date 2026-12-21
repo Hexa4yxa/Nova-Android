@@ -1,0 +1,32 @@
+name: GENESIS A02 single plot
+on:
+  push:
+    branches: [genesis/astra-plot-062]
+    paths-ignore:
+      - GENESIS/HANDOFF.md
+      - GENESIS/DECISIONS.md
+permissions:
+  contents: read
+jobs:
+  plot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PLOT: GENESIS/prototypes/village-062/A02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare disposable candidate
+        run: python "$PLOT/assemble.py" "$RUNNER_TEMP/plot62.py"
+      - name: Install browser for offline smoke
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: Game actions, save reload, pixels and tap priority
+        run: python "$PLOT/test_plot.py" --chromium
+      - name: Existing mobile tests including two-finger zoom and fullscreen
+        run: HOME="$(mktemp -d)" python GENESIS/tests/test_observer_mobile.py "$RUNNER_TEMP/plot62.py"
