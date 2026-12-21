@@ -27,6 +27,7 @@ jobs:
           python-version: '3.12'
       - name: Validate exact B03 and both input layers
         run: |
+          mkdir -p frames/stock frames/residents
           python "$CASE/compose.py" B03.py
           node "$CASE/combine.mjs" B03.py pair.py
           cp pair.py candidate.py
