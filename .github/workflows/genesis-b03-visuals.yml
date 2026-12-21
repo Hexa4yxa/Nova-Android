@@ -1,0 +1,55 @@
+name: B03 combined visual checks
+on:
+  push:
+    branches: [genesis/test-b03-visuals]
+    paths:
+      - '.github/workflows/genesis-b03-visuals.yml'
+      - 'GENESIS/prototypes/village-062/B04/**/*.mjs'
+      - 'GENESIS/prototypes/village-062/B04/**/*.js'
+      - 'GENESIS/prototypes/village-062/B04/**/*.webp'
+      - 'GENESIS/prototypes/village-062/B04/**/*.py'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CASE: GENESIS/prototypes/village-062/B04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate exact B03 and both input layers
+        run: |
+          python "$CASE/compose.py" B03.py
+          node "$CASE/combine.mjs" B03.py pair.py
+          cp pair.py candidate.py
+          python "$CASE/test_location.py" candidate.py
+          python "$CASE/stock/test_stock.py" B03.py candidate.py frames/stock --engine-only
+      - name: Install Chromium for offline tests
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: Map, face and body, gestures and offline
+        run: python "$CASE/test_residents.py" candidate.py frames/residents --costumes
+      - name: Delivery, consumption and empty stock
+        run: python "$CASE/stock/test_stock.py" B03.py candidate.py frames/stock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-visuals
+          path: frames/**/*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Existing mobile and engine tests
+        run: |
+          python GENESIS/tests/test_combined_identity.py candidate.py --chromium
+          python GENESIS/tests/test_outcomes62.py candidate.py --chromium
+          python GENESIS/tests/test_observer_mobile.py candidate.py
+          HOME="$(mktemp -d)" python candidate.py --suite60
