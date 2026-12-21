@@ -51,12 +51,12 @@
 + if(done==='Нет подтверждённых завершений'&&homes.length){
 +  const h=homes[0];done='Дом №'+h.home+' готов · день '+h.day;
 + }
-+ let next='Следующий проект ещё не выбран';
++ let next='Нет открытого проекта';
 + const d=s.community_build;
 + if(s.active?.act==='build'&&s.done&&s.defense&&s.damage>0){
 +  next='Ремонт ограды';
-+ }else if((!s.done||s.expand)&&(s.frame58||s.progress>0)){
-+  next='Дом №'+(s.houses+1)+' · '+s.progress+'/12 досок';
++ }else if(s.expand||(!s.done&&(s.frame58||s.progress>0))){
++  next='Дом №'+(s.houses+1)+' · '+(s.frame58||s.progress>0?s.progress+'/12 досок':'ожидает каркас');
 + }else if(d&&Number.isSafeInteger(d.cost)&&d.cost>d.progress&&Number.isSafeInteger(d.progress)&&d.progress>=0){
 +  const title=d.kind==='floor'&&Number.isInteger(d.home)?(d.level===3?'Третий':'Второй')+' этаж дома №'+(d.home+1):
 +   {school:'Школа',storehouse:'Склад',yard:'Учебный двор'}[d.kind];
