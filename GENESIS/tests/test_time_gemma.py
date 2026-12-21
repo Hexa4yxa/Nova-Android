@@ -43,6 +43,13 @@ class ClockGemma(unittest.TestCase):
         g.state_cache_at=0.
         g.shutdown_requested.clear()
 
+    def tick(self, now):
+        # Exercise the real clock and calendar, without resident actions that
+        # can start an unrelated Gemma request at an integer hour boundary.
+        boundary = g.clock_boundary
+        with patch.object(g, 'clock_boundary', lambda hour, _work: boundary(hour, False)):
+            return g.clock_tick(now)
+
     def test_auto_long_request_stays_inside_window(self):
         g.running=True
         g.clock_ref=100.
@@ -52,7 +59,7 @@ class ClockGemma(unittest.TestCase):
             for i in range(1,2601):
                 t=100.+i/10
                 # valid loop ticks remain true at a held clock: result conversion must run
-                self.assertTrue(g.clock_tick(t))
+                self.assertTrue(self.tick(t))
         self.assertLessEqual(g.s['clock_hours'],6.0)
         self.assertGreater(g.s['clock_hours'],5.95)
 
@@ -62,11 +69,11 @@ class ClockGemma(unittest.TestCase):
         g.council_pending=dict(clock53=0.,start=10.,stage='test',result=queue.Queue())
         g.s['clock_hours']=6.
         with patch.object(g.time,'monotonic',return_value=11.):
-            self.assertTrue(g.clock_tick(11.))
+            self.assertTrue(self.tick(11.))
         self.assertEqual(6.,g.s['clock_hours'])
         g.council_pending=None
-        self.assertFalse(g.clock_tick(111.))
-        self.assertTrue(g.clock_tick(111.5))
+        self.assertFalse(self.tick(111.))
+        self.assertTrue(self.tick(111.5))
         self.assertEqual(6.5,g.s['clock_hours'])
 
     def test_controller_timeout_releases_hold(self):
@@ -75,11 +82,11 @@ class ClockGemma(unittest.TestCase):
         g.council_pending=dict(clock53=0.,start=1.,stage='test',result=queue.Queue())
         g.s['clock_hours']=6.
         with patch.object(g.time,'monotonic',return_value=300.5):
-            self.assertTrue(g.clock_tick(300.5))
+            self.assertTrue(self.tick(300.5))
             self.assertEqual(6.,g.s['clock_hours'])
             g.director_tick()
         self.assertIsNone(g.council_pending)
-        self.assertTrue(g.clock_tick(301.))
+        self.assertTrue(self.tick(301.))
         self.assertEqual(6.5,g.s['clock_hours'])
 
     def test_probe_thread_does_not_hold_game_clock(self):
@@ -88,7 +95,7 @@ class ClockGemma(unittest.TestCase):
         g.brain_task=Alive()
         g.running=True
         g.clock_ref=1.
-        self.assertTrue(g.clock_tick(1.5))
+        self.assertTrue(self.tick(1.5))
         self.assertEqual(.5,g.s['clock_hours'])
 
     def test_live_delayed_gemma_manual_pause_and_resume(self):
@@ -158,6 +165,12 @@ class ClockGemma(unittest.TestCase):
                     gt.join(2.)
                     server.shutdown()
                     ht.join(2.)
+                    worker = g.brain_task
+                    if worker is not None:
+                        worker.join(2.)
+                        self.assertFalse(worker.is_alive(), 'Delayed Gemma worker did not stop')
+                    self.assertFalse(gt.is_alive(), 'World loop did not stop')
+                    self.assertFalse(ht.is_alive(), 'HTTP server did not stop')
 
 
     def test_manual_to_auto_over_council_budget_no_rewind(self):
@@ -166,18 +179,18 @@ class ClockGemma(unittest.TestCase):
         g.council_pending = dict(clock53=0., start=100., stage='test', result=queue.Queue())
         g.s.update(auto51=False, speed=2, clock_hours=5.75)
         with patch.object(g.time, 'monotonic', return_value=101.):
-            self.assertTrue(g.clock_tick(101.))
+            self.assertTrue(self.tick(101.))
         self.assertAlmostEqual(7.75, g.s['clock_hours'])
 
         g.s['auto51'] = True
         for now in (101.1, 101.2, 101.3):
-            self.assertTrue(g.clock_tick(now))
+            self.assertTrue(self.tick(now))
             self.assertTrue(g.council_clock_held53())
             self.assertAlmostEqual(7.75, g.s['clock_hours'])
 
         g.council_pending = None
         with patch.object(g.time, 'monotonic', return_value=101.8):
-            self.assertTrue(g.clock_tick(101.8))
+            self.assertTrue(self.tick(101.8))
         self.assertAlmostEqual(8.25, g.s['clock_hours'])
 
 if __name__=='__main__':
