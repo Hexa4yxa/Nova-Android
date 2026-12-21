@@ -127,6 +127,37 @@ def audit_exchange(request, response, seconds, error):
             with AUDIT.open('a',encoding='utf-8') as f: f.write(json.dumps(record,ensure_ascii=False)+'\n')
     except OSError as exc: print('AI audit:',exc,flush=True)
 
+class CachePromptUnsupported61(RuntimeError):
+    pass
+
+cache_prompt_supported61=None
+
+def cache_prompt_rejected61(status,body):
+    if status not in (400,422):
+        return False
+    detail=body.decode('utf-8','replace').lower()
+    reason=r'(?:unknown|unsupported|unrecognized) (?:request argument|parameter|field)|unexpected keyword(?: argument)?'
+    named=r'(?:'+reason+r')[ :'+chr(34)+chr(39)+r']{0,8}cache_prompt(?![a-z0-9_])'
+    # Do not mistake a body echoing cache_prompt beside an unrelated error.
+    if re.search(named,detail):
+        return True
+    try:
+        payload=json.loads(body)
+    except ValueError:
+        return False
+    if not isinstance(payload,dict):
+        return False
+    error=payload.get('error')
+    if isinstance(error,dict) and error.get('param')=='cache_prompt':
+        if error.get('code') in ('unknown_parameter','unsupported_parameter') or re.search(reason,str(error.get('message','')).lower()):
+            return True
+    errors=payload.get('detail')
+    for error in errors if isinstance(errors,list) else []:
+        if (isinstance(error,dict) and error.get('type') in ('extra_forbidden','value_error.extra')
+                and isinstance(error.get('loc'),list) and error['loc'][-1:]==['cache_prompt']):
+            return True
+    return False
+
 class GemmaTransport:
     """A cancellable HTTP request, with at most one generation in flight."""
     def __init__(self, timeout):
@@ -145,6 +176,29 @@ class GemmaTransport:
             except OSError: pass
 
     def request(self, data):
+        global cache_prompt_supported61
+        wire=data
+        if data.get('cache_prompt') is True and cache_prompt_supported61 is False:
+            wire={k:v for k,v in data.items() if k!='cache_prompt'}
+        try:
+            try:
+                return self._request(wire)
+            except CachePromptUnsupported61:
+                cache_prompt_supported61=False
+                # No retry for arbitrary 4xx/5xx, bad grammar, cancellations or timeouts.
+                with self._guard:
+                    if self._cancelled or self.deadline<=time.monotonic():
+                        raise TimeoutError('Запрос отменён или время вышло')
+                wire={k:v for k,v in wire.items() if k!='cache_prompt'}
+                return self._request(wire)
+        except Exception as exc:
+            audit_exchange(wire, None, time.monotonic()-self.started, str(exc))
+            with lock:
+                s['ai_stats']['errors']+=1
+                generation52.update(error=(str(exc) or type(exc).__name__)[:120])
+            raise
+
+    def _request(self, data):
         conn = http.client.HTTPConnection('127.0.0.1', GEMMA_PORT, timeout=3)
         try:
             conn.connect()
@@ -155,6 +209,9 @@ class GemmaTransport:
             conn.request('POST','/v1/chat/completions',json.dumps(data).encode(),{'Content-Type':'application/json','Connection':'close'})
             with conn.getresponse() as response:
                 if response.status != 200:
+                    if (data.get('cache_prompt') is True and response.status in (400,422)
+                            and cache_prompt_rejected61(response.status,response.read(4096))):
+                        raise CachePromptUnsupported61('Gemma: cache_prompt не поддерживается')
                     raise RuntimeError('Gemma HTTP '+str(response.status))
                 body=response.read(65537)
                 if len(body)>65536: raise ValueError('Слишком длинный ответ')
@@ -168,12 +225,6 @@ class GemmaTransport:
                     received56()
                     generation52.update(success=True,error='',seconds=round(time.monotonic()-self.started,1))
                 return parsed
-        except Exception as exc:
-            audit_exchange(data, None, time.monotonic()-self.started, str(exc))
-            with lock:
-                s['ai_stats']['errors']+=1
-                generation52.update(error=(str(exc) or type(exc).__name__)[:120])
-            raise
         finally:
             with self._guard: self._socket=None
             conn.close()
@@ -533,7 +584,11 @@ def families59():
             lines.append(f"{p['name']} и {b['name']} · до рождения {max(0,b['due']-s['day'])} дн.")
     for p,q in fertile_pairs():
         if p['id'] not in seen:
-            lines.append(p['name']+' и '+q['name']+' · '+(birth_block(p,q) or f"Условия выполнены · шанс {s['birth_rate']}% за 28 дней"))
+            block=birth_block(p,q)
+            ready=f"Условия выполнены · шанс {s['birth_rate']}% за 28 дней"
+            if not block and wolves_held_outside61():
+                ready+=' · Волки снаружи, защита держится'
+            lines.append(p['name']+' и '+q['name']+' · '+(block or ready))
     for p in s['people']:
         if p.get('partner') is not None and p['id']<p['partner'] and not any(p['id'] in [a['id'],b['id']] for a,b in fertile_pairs()):
             q=next((q for q in s['people'] if q['id']==p['partner']),None)
@@ -690,6 +745,31 @@ def work58(p):
     if not trade and k!='Каркас' and p['role'] not in ('торговец','строитель') and any(q['role'] in ('строитель','торговец') for q in adults()):return
     dest='site' if k=='Каркас' else 'mill' if verb=='создать' else sites58()[k][0]
     return ('field:'+act,verb.capitalize()+' · '+k,dest)
+# Shared rank labels are a presentation of existing scores, not new unlocks.
+SKILL_RANKS61=((0,'Новичок'),(20,'Ученик'),(40,'Умелец'),(75,'Мастер'))
+
+def routine_skill_gain61(p,key,raw_gain):
+    # Consume the same work budget across bands. Splitting threshold crossings
+    # makes both the ending score and the diminishing gain monotonic at ranks.
+    old=p['skill'].get(key,0)
+    if old>=100 or raw_gain<=0:
+        return 0
+    score=old
+    budget=raw_gain
+    bands=((SKILL_RANKS61[2][0],1.0),(SKILL_RANKS61[3][0],.75),(100,.5))
+    if p['age']<16: bands=((100,1.0),)
+    for end,rate in bands:
+        if score>=end: continue
+        cost=(end-score)/rate
+        if budget<=cost:
+            score+=budget*rate
+            break
+        score=end
+        budget-=cost
+    score=max(old,min(100,round(score,8)))
+    p['skill'][key]=score
+    return round(score-old,8)
+
 def do58(p,a):
     if a=='unload58':
         k=p.pop('parcel58');n=p['carry'];p['carry']=0;p['cargo_role']=p['role']
@@ -707,7 +787,7 @@ def do58(p,a):
         s['wild58'][k]-=n
         p.update(parcel58=k,carry=n,cargo_role='добыча')
         skill=next((r for r,v in FIELD58.items() if v==k),'собиратель')
-        p['skill'][skill]=min(100,p['skill'].get(skill,0)+1)
+        routine_skill_gain61(p,skill,1)
         return 'Добыча · '+k+' ×'+str(n)
     if not ready58(k):raise ValueError('Не хватает материалов')
     for x,n in recipe58(k).items():add58(x,-n)
@@ -1027,6 +1107,21 @@ def family_housing_block(p,q):
     if type(h) is not int or not 0<=h<len(s['house_levels']) or q.get('home')!=h or housing_slots(r for r in s['people'] if r.get('home')==h)>=capacity(h): return 'Нет места в семейном доме'
     return ''
 
+def settlement_guard_present61():
+    guard_id=s.get('watch_id')
+    away=(s.get('expedition') or {}).get('id')
+    return guard_id is not None and any(
+        p['id']==guard_id and p['id']!=away and p['age']>=16 and p['health']>0 and not p.get('caregiver')
+        for p in s['people']
+    )
+
+def wolves_held_outside61():
+    # Family safety is a snapshot, so shifts already ended at this hour don't count.
+    if not (s['threat'] and night() and s['fence']==16 and s['gate'] and s['gate_closed'] and s['damage']==0):
+        return False
+    return (s['fire']>s['clock_hours']
+            or (s['watch']>s['clock_hours'] and settlement_guard_present61()))
+
 def birth_block(p,q, *, ignore_housing=False):
     n=housing_slots(s['people'])
     if p.get('pregnancy52'): return 'Беременность уже идёт'
@@ -1035,7 +1130,7 @@ def birth_block(p,q, *, ignore_housing=False):
         block=family_housing_block(p,q)
         if block: return block
     if s['food']<max(6,2*n+2): return 'Мало еды на семью'
-    if s['threat'] or (s['damage']>=4 and not s['gate']): return 'Опасно для семьи'
+    if (s['threat'] and not wolves_held_outside61()) or (s['damage']>=4 and not s['gate']): return 'Опасно для семьи'
     if min(p['health'],q['health'])<70: return 'Родителям нужно восстановить здоровье'
     if max(p['hunger'],q['hunger'])>65: return 'Родители голодны'
     if p['birth_day']>=0:
@@ -1065,7 +1160,10 @@ def demographic():
     elif not children: risk='watch'; explanation='Нет новых поколений'
     else: risk='stable'; explanation='Есть растущее поколение'
     if pairs and not ready: reason='; '.join(dict.fromkeys(blocks))
-    elif ready: reason='Условия для зачатия выполнены'
+    elif ready:
+        reason='Условия для зачатия выполнены'
+        if wolves_held_outside61():
+            reason+=' · Волки снаружи, защита держится'
     elif potential: reason='Есть потенциальные пары, но семьи ещё не созданы'
     else: reason='Нет подходящей пары'
     if not s['birth_rate']: reason='Новые зачатия на паузе; текущие беременности продолжаются'
@@ -1429,6 +1527,25 @@ def ready_for_relief61(p):
             and not p['carry'] and not p.get('parcel58') and not night() and not s['threat']
             and p['health']>=80 and p['energy']>=65 and p['hunger']<55)
 
+def board_pickup61(p):
+    return min(capacity58(p,12)//4,4+2*int(tech_active('cart')),s['boards'],
+               max(0,construction_need()-boards_in_transit()))
+
+def fit_for_boardwork61(p):
+    # Match the normal construction priority's energy and hunger gates.
+    return p['health']>=60 and p['energy']>48 and p['hunger']<60
+
+def builder_available61():
+    for q in adults():
+        if q['role']!='строитель' or not fit_for_boardwork61(q):
+            continue
+        # Builders bypass this helper query in options(), so this isn't recursive.
+        # Read the same action gates as a real turn (meals, care, cargo, expedition,
+        # day off, social slot, training, more urgent work), not health alone.
+        if any(a in ('take','build') for a,_,_ in options(q)):
+            return True
+    return False
+
 def options(p):
     h=home(p); e=s['expedition']
     careh=("home"+str(p["care_home"])) if p.get("care_home") is not None and not night() else h
@@ -1480,7 +1597,8 @@ def options(p):
     if r=='лесоруб' and s['trees'] and (need()>0 or s['wood']<8 or any(not d['done'] and d['material']=='wood' and s['wood']<d['cost'] for d in s['projects'])): add('cut','Рубить дерево','forest')
     if (r=='торговец' or p.get('specialty')=='плотник') and s['wood']>=2 and (need() or not wood_risk()) and (s['boards']<8 or need()): add('saw','Распилить брёвна','mill')
     if r=='фермер' and s['food']<max(15,len(s['people'])*4): add('farm','Собрать урожай','farm')
-    if (not frame_needed58() or s['damage']) and s['boards'] and construction_need()>boards_in_transit() and (r=='строитель' or not any(q['role']=='строитель' and not q.get('caregiver') and q['health']>=60 and q['energy']>=45 and q['hunger']<65 for q in adults())):
+    if (not frame_needed58() or s['damage']) and board_pickup61(p)>0 and (
+            r=='строитель' or (fit_for_boardwork61(p) and not p.get('day_off') and not builder_available61())):
         add('take','Забрать доски','mill')
     if s['done']:
         if s['threat'] and not s['defense']: add('plan_fence','Предложить ограждение','site')
@@ -1611,7 +1729,7 @@ def apply(p,a,label):
     elif a=='supply': s['food']+=p['carry']; s['production']['delivered']+=p['carry']; p['carry']=0
     elif a=='take':
         p['cargo_role']='строитель'; base=min(4,s['boards'],max(0,construction_need()-boards_in_transit()))
-        p['carry']=min(capacity58(p,12)//4,4+2*int(tech_active('cart')),s['boards'],max(0,construction_need()-boards_in_transit()))
+        p['carry']=board_pickup61(p)
         tech_credit('cart',max(0,p['carry']-base)); s['boards']-=p['carry']
     elif a=='build':
         completed_homes=[]
@@ -1663,8 +1781,7 @@ def apply(p,a,label):
     elif a=='smelt': s['ore']-=2; s['wood']-=1; s['iron']+=1; note('Получено железо: 1')
     elif a=='train50':
         p['training50']=s['day']
-        gain=min(2 if 'yard' in s['sites50'] else 1,100-p['skill'].get(r,0))
-        p['skill'][r]=p['skill'].get(r,0)+gain
+        gain=routine_skill_gain61(p,r,2 if 'yard' in s['sites50'] else 1)
         label+=f' +{gain:g}'
     elif a=='plant': s['trees']+=1
     elif a.startswith('role:'): p['role']=a.split(':',1)[1]
@@ -1733,7 +1850,7 @@ def apply(p,a,label):
     if a not in ('eat','rest','wait','learn','care','play','day_off','social','intro','literacy','apprentice','practice'): p['energy']=max(0,p['energy']-(8 if (a=='smelt' and p.get('specialty')=='кузнец') or (a=='build' and p.get('specialty')=='каменщик') else 12))
     skill={'cut':'лесоруб','deliver':'лесоруб','saw':'плотник','farm':'фермер','supply':'фермер','build':'строитель','smelt':'металлург','exp_search':'исследователь','guard':'страж'}.get(a)
     if skill and p['age']>=16:
-        p['skill'][skill]=min(100,p['skill'].get(skill,0)+0.2)
+        routine_skill_gain61(p,skill,.2)
         if p.get('aid',0)>0:
             p['aid']-=1; p['energy']=min(100,p['energy']+4); label+=' · помощь ученика'
     return label
@@ -2362,16 +2479,31 @@ def shift57(p,valid):
     keys+=['teach','farm','saw','cut','plant','literacy','apprentice','intro','practice','train50']
     return next((v for k in keys for v in valid if v[0]==k),None)
 
+# One user message remains compatible with the same local model chat template.
+# Keep identical instructions first across council and personal requests on one
+# server slot; the first changing token should be a fact, never a role label.
+NOVA_PROMPT_PREFIX61=('Ты Нова, управляешь поселением. Выбирай по фактам: не выдумывай '
+                      'количества, учитывай запасы, здоровье и доступные действия. '
+                      'Не повторяй выполненное.\n')
+NOVA_COUNCIL_PREFIX61=(NOVA_PROMPT_PREFIX61+'Совет: если железа мало, добудь руду в горах и '
+                       'выплави железо. Для пособий нужна школа. Гипотеза запускает поиск '
+                       'нового связующего.\n')
+NOVA_PERSONAL_PREFIX61=(NOVA_PROMPT_PREFIX61+'Личное наставление: выбери занятие и дай один '
+                        'конкретный совет на ты. Формат: занятие | совет до 15 слов.\n')
+
+def council_menu61(fields,renew):
+    labels=['Цель','Проект','Кандидат','Стройка','Курс','Ресурс','Сначала','Затем','Переобучить']+renew
+    return '\n'.join(k+' — '+' / '.join(v) for k,v in zip(labels,fields))
+
 def advise57(job,strategy,orders,ask,data):
     job['stage']='Личное наставление'
     req=job['petition']
     idx=list(job['ids']).index(req['person']) if req['person'] is not None else 0
     menu=list(dict.fromkeys([orders[idx]]+job['menus'][idx]))
     job['check51']='Распределение по профессиям, грузам и запасам'
-    text=('Ресурс плана '+strategy[5]+'. Не выдумывай количества. '+ 'Ты Нова, управляешь поселением. Цель '+strategy[0]+'. '+job['personal57']+
+    text=(NOVA_PERSONAL_PREFIX61+'Цель '+strategy[0]+'. Ресурс плана '+strategy[5]+'. '+job['personal57']+
           ' Молитва: '+req['text']+' Прошлый совет: '+req.get('prior','')[:120]+
-          ' Итог: '+req.get('last','')+'. Предложено: '+orders[idx]+'. Варианты: '+', '.join(menu)+
-          '. Выбери занятие и дай один конкретный совет на ты. Учитывай самочувствие, не повторяйся. Формат: занятие | совет до 15 слов.')
+          ' Итог: '+req.get('last','')+'. Предложено: '+orders[idx]+'. Варианты: '+', '.join(menu))
     try:
         reply=ask(dict(data,messages=[dict(role='user',content=text)],grammar=grammar49([menu],True,True),max_tokens=80))
         values,advice=decode49(reply,[menu],True)
@@ -2386,9 +2518,79 @@ def advise57(job,strategy,orders,ask,data):
         advice='Ответ не получен.'
     return ' | '.join([strategy[0]]+orders+[req['name'],advice])
 
+NOVA_MEMO_PLACES61={'forest':'лес','mill':'лесопилка','market':'склад','farm':'поле',
+                    'site':'стройка','school':'школа','yard':'двор','storehouse':'амбар'}
+
+def nova_memo_place61(key):
+    if key in NOVA_MEMO_PLACES61: return NOVA_MEMO_PLACES61[key]
+    if key in regions: return regions[key][0]
+    if isinstance(key,str) and re.fullmatch(r'home[0-9]+',key):
+        return 'дом №'+str(int(key[4:])+1)
+    return ''
+
+def nova_memo_short61(value,limit):
+    # One line, without mutating the player's saved text.
+    text=' '.join(str(value or '').split())
+    return text if len(text)<=limit else text[:limit-1]+'…'
+
+def resident_nova_memo61(p):
+    # Read-only snapshot for the resident selected for personal Gemma advice.
+    who=f"{p['name']}, {p['age']} лет, {p['role']}"
+    specialty=p.get('specialty')
+    if specialty and specialty!=p['role']:
+        who+=' / '+specialty
+    place=nova_memo_place61(p.get('where'))
+    carry=pack58(p)
+    condition=f"здоровье {p['health']}, силы {p['energy']}, голод {p['hunger']}"
+    cargo=(f"{carry['title']} ×{carry['units']}, вес {carry['mass']}/{carry['limit']}"
+           if carry['units'] else f"груза нет, предел {carry['limit']}")
+    stats=[f"{k} {v:g}" for k,v in sorted(p.get('skill',{}).items(),
+           key=lambda item:(item[0] not in (p['role'],specialty),-item[1],item[0]))[:2]]
+    current=order(p)
+    action_rows=options(p)
+    codes={a for a,_,_ in action_rows}
+    # Preserve real action ordering within either group. Keep critical care,
+    # cargo and professional work ahead of incidental options in this excerpt.
+    preferred=('eat','rest','care','day_off','deliver','supply','build','unload58',
+               'exp_return','exp_search','cut','farm','saw','take','heal','teach')
+    action_rows=sorted(action_rows,key=lambda row:row[0] not in preferred)
+    actions=[]
+    for code,label,destination in action_rows[:4]:
+        dest=nova_memo_place61(destination)
+        actions.append(nova_memo_short61(label,37)+((' → '+dest) if dest else ''))
+    if len(action_rows)>4:actions.append('+'+str(len(action_rows)-4))
+    record=''
+    notes=p.get('lessons51',[])
+    if notes:
+        last=notes[-1]
+        if last.get('result'): record='Подтверждено: '+nova_memo_short61(last['result'],52)
+        elif last.get('obstacle'): record='Помеха по прошлому совету: '+nova_memo_short61(last['obstacle'],44)
+    if not record and p.get('acted49') and type(p.get('acted_day49')) is int and p.get('action'):
+        record='Последний ход: '+nova_memo_short61(p['action'],52)
+    hint=''
+    menu=choices_for(p)
+    if 'deliver' in codes and 'древесина' in menu and carry['title']=='Брёвна' and carry['units']:
+        hint='Подсказка: доставить уже взятые брёвна.'
+    elif 'farm' in codes and 'снабжение' in menu and stock50('food')<max(6,2*len(s['people'])):
+        hint='Подсказка: еды мало, можно помочь на поле.'
+    directive=nova_memo_short61(p.get('profile'),160)
+    fixed=(f"Житель: {nova_memo_short61(who,72)}. Факты: {condition}; "
+           + (place+'; ' if place else '')+cargo+'.')
+    picks= ' Сейчас: '+nova_memo_short61(' / '.join(actions),125)+'.' if actions else ''
+    extra=(' Навыки: '+nova_memo_short61(', '.join(stats),44)+'.' if stats else '')
+    if current:extra+=' Поручение: '+nova_memo_short61(current,30)+'.'
+    saved=' Записанный профиль: '+directive+'.' if directive else ''
+    # Bound growth on Redmi without dropping the saved instruction or legal
+    # choices. Only low-priority details and the optional hint fill spare space.
+    memo=fixed+saved+picks
+    for part in (extra,(' '+record+'.') if record else '',(' '+hint) if hint else ''):
+        if part and len(memo+part)<=575:memo+=part
+    return memo
+
 def make_request():
     menus=[]; ids={}
     req=petition51()
+    resident=next((p for p in s['people'] if p['id']==req['person']),None)
     vision=s['vision51']
     courses=list(VISIONS) if not vision or vision['until']<=s['day'] else [vision['name']]
     urgent=[]
@@ -2399,8 +2601,6 @@ def make_request():
     for p in s['people']:
         jobs=choices_for(p)
         menus.append(jobs); ids[p['id']]=signature(p)
-        if p['id']==req['person']:
-            req['body57']=f"{p['name']}, {p['age']} лет, {'жен.' if p['sex']=='f' else 'муж.'}, {p['role']}, {p.get('specialty','')}. Здоровье {p['health']}, силы {p['energy']}, голод {p['hunger']}. {p['profile'][:160]} {mind51(p)['mood']}."
     tech=[] if any(not d['done'] for d in s['projects']) else tech_choices()
     c=s.get('candidate')
     admit=bool(c and not candidate_block())
@@ -2417,7 +2617,7 @@ def make_request():
     proposal=housing_plan61()
     if proposal:
         state['новое_жильё']=housing_requirements61(proposal)
-    context=json.dumps(state,ensure_ascii=False,separators=(',',':'))
+    context=json.dumps(state,ensure_ascii=False,separators=(',',':'),sort_keys=True)
     history=s['reviews'][:1]
     renew=[h for h in HORIZONS if s['goals49'].get(h,{}).get('due',-1)<=s['day']]
     fields=[priorities(),[TECH[k][0] for k in tech]+['отложить'],['принять','отказать'] if admit else ['пропуск'],allowance50()+['позже'],courses]+[targets() for h in renew]
@@ -2426,18 +2626,17 @@ def make_request():
     if len(s['ideas58'])<8 and not any(not d.get('sampled59') and not qty58(k) for k,d in s['ideas58'].items()):resources+=['Гипотеза лес','Гипотеза горы']
     steps=menu59()
     fields[5:5]=[resources,steps,['По профессии']+steps[:-1],lessons59()]
-    labels=['Цель','Проект','Кандидат','Стройка','Курс','Ресурс','Сначала','Затем','Переобучить']+renew
-    prompt='Ты Нова. '+s['architect_profile'][:200]+'\n'+context
-    prompt+='\nПрошлый план: '+' '.join(history)[:110]+'. Выбирай по фактам. Если железа мало, добудь руду в горах и выплави железо. Для пособий нужна школа. Гипотеза запускает поиск нового связующего. Не повторяй выполненное.'
+    prompt=(NOVA_COUNCIL_PREFIX61+s['architect_profile'][:200]+'\n'
+            'Ответ по порядку через | и в конце | причина до 6 слов, закончи точкой.\n'
+            +context+'\nПрошлый план: '+' '.join(history)[:110]+'.')
     if admit:prompt+=' Пришёл '+c['name']+' '+c['specialty']
-    prompt+='\n'+'\n'.join(k+' — '+' / '.join(v) for k,v in zip(labels,fields))
-    prompt+='\nОтвет по порядку через | и в конце | причина до 6 слов, закончи точкой.'
+    prompt+='\n'+council_menu61(fields,renew)
     recipients={req['name']:req['person']}
     job=dict(clock53=s['clock_hours'],petition=req,urgent=urgent,context=context,names=[q['name'] for q in s['people']],recipients=recipients,goals=progress49(),stage='Выбор стратегии',ids=ids,menus=menus,fields=fields,renew=renew,tech=tech,candidate=c['id'] if admit else None,day=s['day'],strategy=s['architect_profile'],start=time.monotonic(),result=queue.Queue(1))
     job.update(avoid59=', '.join(s['ideas58']) or 'клей, смола',press59=bool(qty58('Пресс')),reserved59={k.casefold() for k in list(BASE58)+list(REC58)+list(sites58())+['Каркас','Название','Не знаю','По нужде','Запас есть']})
     job['routes57']={goal:[route57(p,m,goal) for p,m in zip(s['people'],menus)] for goal in fields[0]}
-    job['personal57']=req.get('body57','Поселение')+' '+next((str(pack58(p))+' '+stage58(p)+' '+str(p.get('dream','')) for p in s['people'] if p['id']==req['person']),'')
-    return job,dict(messages=[dict(role='user',content=prompt)],grammar=grammar49(fields,True,True).replace('{1,120}','{1,60}'),temperature=.25,max_tokens=174,stream=False,chat_template_kwargs={'enable_thinking':False})
+    job['personal57']=resident_nova_memo61(resident) if resident is not None else 'Поселение'
+    return job,dict(messages=[dict(role='user',content=prompt)],grammar=grammar49(fields,True,True).replace('{1,120}','{1,60}'),temperature=.25,max_tokens=174,stream=False,cache_prompt=True,chat_template_kwargs={'enable_thinking':False})
 
 def accept_plan(job,raw):
     lag=s['clock_hours']-job['clock53']
@@ -2636,8 +2835,9 @@ def plan501(job,data,send):
         raw=validated_strategy591(send(data)['choices'][0],job['fields'])
     except (OverflowError,RuntimeError) as e:
         if '400' not in str(e) and not isinstance(e,OverflowError): raise
-        short='Ты управляешь всеми жителями. '+job['strategy'][:240]+'\n'+job['context']+'\nЦель — '+data['messages'][0]['content'].split('\nЦель — ')[-1]
-        compact=dict(data,messages=[dict(role='user',content=short.split('Ответ по порядку')[0]+'Только команды через | без объяснения.')],grammar=grammar49(job['fields']))
+        short=(NOVA_COUNCIL_PREFIX61+job['strategy'][:240]+'\nТолько команды через | без объяснения.\n'
+               +job['context']+'\n'+council_menu61(job['fields'],job.get('renew',[])))
+        compact=dict(data,messages=[dict(role='user',content=short)],grammar=grammar49(job['fields']))
         commands=ask(compact)
         decode49(commands,job['fields'])
         raw=commands+' | Игра повторно запросила только команды.'
@@ -2653,6 +2853,76 @@ def plan501(job,data,send):
         job['miss57']='Сберегаем время после задержки'
         return raw,' | '.join([strategy[0]]+orders+[job['petition']['name'],'Ответ отложен.'])
     return raw,advise57(job,strategy,orders,ask,data)
+
+# Runtime-only evidence; neither saves nor Gemma's plan schema gain fields.
+housing_progress61=None
+council_hold61=None
+COUNCIL_HOLD_HOURS61=2.0
+HOUSING_PROGRESS_FRESH61=3.0
+
+def housing_progress_value61(world):
+    d=world.get('community_build')
+    if d and d.get('kind')=='floor' and not world['expand'] and 0<=d.get('progress',0)<d['cost']:
+        return (('floor',d['home'],d['cost'],world['houses']),d['progress'])
+    if not d and (not world['done'] or world['expand']) and world['frame58'] and 0<=world['progress']<12:
+        return (('house',world['houses'],12,world['expand']),world['progress'])
+    return None
+
+def housing_schedule_safe61(plan):
+    # Only the normal +12-h refresh from an accepted +48-h plan; manual
+    # strategy/reset requests set next_plan=0, and never enter this path.
+    due=s.get('next_plan',0)
+    return (running and s['auto51'] and director_live() and plan.get('focus')=='Жильё'
+            and due>0 and abs(due-(plan.get('until53',0)-36))<1e-8
+            and not failures59 and not s['threat'] and not s['damage']
+            and not s.get('candidate') and not s.get('expedition')
+            and s['food']>=max(10,3*len(s['people'])) and not wood_risk()
+            and not any(p['health']<90 for p in s['people'])
+            and s['boards']+boards_in_transit()>=construction_need())
+
+def housing_refresh_key61():
+    return (s['day'],s['architect_profile'],s['fence'],s['gate'],s['gate_closed'],
+            tuple((p['id'],signature(p)) for p in s['people']))
+
+def observe_housing_progress61(before):
+    global housing_progress61
+    plan=s.get('director',{})
+    if not housing_schedule_safe61(plan):
+        return
+    old=housing_progress_value61(before)
+    current=housing_progress_value61(s)
+    if old and current and old[0]==current[0] and old[1]<current[1]:
+        housing_progress61=(plan,s.get('community_build'),current,housing_refresh_key61(),s['clock_hours'])
+
+def defer_housing_refresh61():
+    global council_hold61
+    plan=s.get('director',{})
+    current=housing_progress_value61(s)
+    now=s['clock_hours']
+    due=s.get('next_plan',0)
+    hold=council_hold61
+    valid=(housing_schedule_safe61(plan) and current and housing_progress61
+           and housing_progress61[0] is plan
+           and housing_progress61[1] is s.get('community_build')
+           and housing_progress61[2]==current
+           and housing_progress61[3]==housing_refresh_key61()
+           and 0<=now-housing_progress61[4]<HOUSING_PROGRESS_FRESH61
+           and not night() and any(fit_for_boardwork61(p) and any(a in ('take','build')
+                       for a,_,_ in options(p)) for p in adults()))
+    if hold is not None and hold[0] is plan:
+        if hold[1] is not None and valid and hold[2]==housing_refresh_key61() and now<hold[1]:
+            return True
+        # A broken condition consumes the defer, including if a request fails.
+        council_hold61=(plan,None,None)
+        return False
+    if not valid or now>=due+COUNCIL_HOLD_HOURS61:
+        return False
+    deadline=min(due+COUNCIL_HOLD_HOURS61,plan['until53'])
+    if now>=deadline:
+        return False
+    council_hold61=(plan,deadline,housing_refresh_key61())
+    s['director_diag']='Действующий план · стройка продвигается, повторный совет ненадолго отложен'
+    return True
 
 def director_tick():
     global council_pending,brain_retry_at,failures59
@@ -2684,6 +2954,7 @@ def director_tick():
             brain_retry_at=time.monotonic()+min(300,15*2**failures59)
         return
     if s['clock_hours']<s.get('next_plan',0) or not brain_ready() or not s['people']: return
+    if defer_housing_refresh61(): return
     job,data=make_request()
     job['recover59']=bool(failures59)
     s['director_diag']='Основной мир · запрос стратегии отправляется'
@@ -2838,6 +3109,7 @@ def step(auto=False, reserved=False, resident_id=None):
                 assign_homes()
                 active = None
                 if resident_id is None: save()
+                if a=='build': observe_housing_progress61(before)
                 last_turn_at=time.monotonic()
                 if chosen: audit_exchange({'event':'executed','id':p['round'],'name':p['name'],'order':p['order']},dict(action=a,result=result,source=source,clock_hours=s['clock_hours']),0,None)
             except Exception:
@@ -2879,7 +3151,10 @@ def clock_boundary(h, work):
             if random.random()<.15 and s['wild58']['Ягоды']<12:
                 s['wild58']['Ягоды']=min(12,s['wild58']['Ягоды']+2);note('В лесу созрели ягоды')
         elif tod in (0,3) and s['threat']:
-            if max(s['watch'],s['fire'])>h:
+            # A watch covers the arrival at its ending boundary. Resolve the
+            # raid before the next duty action, without interpreting an old or
+            # absent guard as active. Fire keeps its original expiry semantics.
+            if s['fire']>h or (s['watch']>=h and settlement_guard_present61()):
                 note('Волки держатся вдали от охраны или огня')
             elif s['fence']==16 and s['gate_closed'] and s['damage']<4:
                 if tech_active('reinforce') and random.random()<.25: tech_credit('reinforce',1)
@@ -2974,6 +3249,7 @@ def view():
     return dict(
         s,
         people=people,families59=families59(),steps59=display59(),brief58=brief58(),db58=db58(),
+        skill_ranks61=SKILL_RANKS61,
         busy=busy,
         lab54=lab54,testing54=testing54,sync_status=status53(),speed=rate51(),actual51=rate51(),metrics51=metrics51(),forecast51=economics51(),adaptive_interval=round(adaptive_interval(),1),
         waiting_clock53=council_clock_held53(),
@@ -3155,7 +3431,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #edit #saved{font-size:12px;max-height:3em;overflow:auto;margin:0 0 4px}
 #edit #saved:empty{display:none}
 @media(max-width:365px){.agefilters button{font-size:11px}.people-search input,.people-search select{font-size:12px}.personmetrics{font-size:9px}.personline b{font-size:13px}.personline small{font-size:10px}}
-#zoomrow{grid-template-columns:.5fr .5fr 1fr 1.2fr 1fr 1.25fr}
+#zoomrow{grid-template-columns:.5fr .5fr 1.65fr 1fr 1.25fr}
 #zoomrow #soundquick{font-size:11px;white-space:nowrap}
 #mapwrap{background:#2a4438}
 .avcheck{display:flex;align-items:center;gap:10px;min-height:35px;padding:5px 4px;font-size:14px}
@@ -3167,7 +3443,28 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #quick_speed{min-width:0;width:100%;padding:4px 6px;text-align:center;font-weight:700;color:#f5dda2;background:#1b372f}
 #society{margin:5px 0 12px}
 #society p{margin:5px 0}
-.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
+</style><style>
+</style><style>
+#pane-world #stats{grid-template-columns:minmax(0,.8fr) minmax(0,.95fr) minmax(0,1.35fr) minmax(72px,1.1fr);gap:3px;align-items:center;padding:4px 5px;text-align:center}
+#stats > div{overflow-wrap:anywhere}#stats b{line-height:1.15}#stats .stockBuild61 b{font-size:13px}
+#stats #stockBoardsRoad61{color:#a9cabb}#stats #openStores61{white-space:normal;min-width:0;min-height:38px;padding:4px;font-size:11px;color:#ead29d;background:#294238;border-color:#56715e;line-height:1.15}
+#pane-world:is(:fullscreen,.map-focus) #stats{display:none}
+</style><style>.workai61{overflow-wrap:anywhere}.workai61 .waHead61{padding:9px 2px 6px}.workai61 .waHead61 small{color:#ddb974;font-size:10px;letter-spacing:.16em;font-weight:700}
+.workai61 .waHead61 h2{font:600 23px Georgia,serif;color:#f7e9cb;margin:3px 0 5px!important}
+.workai61 .waCard61,.workai61#pane-ai #master{border:1px solid #486355;border-radius:12px;background:#1b342b;padding:10px 12px;margin:0 0 7px}
+.workai61 .waCard61 b{color:#efd09a}.workai61 .waCard61 p,.workai61 .waLine61 p{margin:3px 0;font-size:13px;color:#d1dfd3}
+.workai61 #aiNow61 #master{background:transparent;border:0;padding:7px 0 0;margin:6px 0 0;border-top:1px solid #486355;color:#ffe4aa}.workai61 #aiNow61 #master p{margin-top:4px}.workai61 #aiDiagnostics61 .aiTools61{color:#efd09a;font-size:14px;margin:9px 0 3px}.workai61 #master .waResult61{padding:7px 9px;margin:8px 0;border-left:2px solid #8fbba1;background:#172e26;color:#c2e5cf}
+.workai61 .waMeta61{color:#b7ccbf;font-size:12px}.workai61 .waFold61{border:1px solid #3a584a;border-radius:10px;padding:7px 9px;margin:7px 0;background:#162a24}
+.workai61 .waFold61 > summary{min-height:33px;cursor:pointer;list-style:none;justify-content:flex-start;gap:7px;font-weight:650}
+.workai61 .waFold61 > summary::-webkit-details-marker{display:none}.workai61 .waFold61 > summary > span{flex:1}
+.workai61 .waFold61 > summary::after{content:'+';color:#ead095;font-size:17px}.workai61 .waFold61[open] > summary::after{content:'−'}
+.workai61 .waFold61 i{display:inline-block;width:18px;color:#dfbd80;font-style:normal}.workai61 .waFold61 > div{margin-top:4px}
+.workai61 .waLine61{padding:7px 3px;border-bottom:1px solid #365346}.workai61 .waLine61:last-child{border-bottom:0}.workai61 .waLine61 b{color:#f0d39f;font-weight:650}
+.workai61 .waNew61{color:#b9dfbc;background:#2b4938;border-radius:6px;padding:2px 5px;font-size:11px;white-space:nowrap}
+.workai61 .waButtons61{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:7px 0}.workai61 .waButtons61 button{min-height:36px}
+.workai61 #origin53,.workai61 #sync53{display:block;color:#aecdba}.workai61 #cdiag{color:#d5be8e}
+.workai61 #roster > div{padding:6px 2px}.workai61 .waBadge61{padding:2px 6px;border:1px solid #8f774b;border-radius:6px;color:#f1d59b}
+</style><style>.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
 #observer60-open{order:3;flex:none;align-self:stretch;text-align:left;min-height:36px;margin:0 2px;padding:4px 9px;border-color:#776545;background:linear-gradient(110deg,#213c32,#1b3028);color:#ffe4a8;font-size:12px;font-weight:650}
 #observer60-open::after{content:'›';float:right;font-size:16px}
 #pane-world:fullscreen #observer60-open,#pane-world.map-focus #observer60-open{display:none}
@@ -3186,42 +3483,170 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #observer60 .ob60-row small{font-size:12px;color:#c6d4c9}
 #observer60 .ob60-live{color:#b3dec0}#observer60 .ob60-wait{color:#f1cf88}
 #observer60 #observer60-residents{max-height:34dvh;overflow:auto;scrollbar-width:thin}
+</style><style>
+/* Dedicated, non-stretched camera only for «Экран». */
+#screen61-bar{display:none}
+#pane-world:is(:fullscreen,.map-focus){padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);gap:0}
+#pane-world:is(:fullscreen,.map-focus) section{gap:0}
+#pane-world:is(:fullscreen,.map-focus) #screen61-bar{order:0;flex:none;display:flex;align-items:center;min-width:0;gap:4px;min-height:36px;padding:3px 8px;background:#10251d;color:#f2e4b0;font-size:11px;font-variant-numeric:tabular-nums}
+#screen61-time{font-weight:800;white-space:nowrap}
+#screen61-world{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap{height:auto;max-height:none;min-height:0;flex:1;margin:0;border:0;border-radius:0;overflow:auto;align-items:flex-start;justify-content:flex-start;touch-action:pan-x pan-y;scrollbar-width:none}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap::-webkit-scrollbar{display:none}
+#pane-world:is(:fullscreen,.map-focus) #mapwrap.screen61-overview{align-items:safe center;justify-content:safe center}
+#pane-world:is(:fullscreen,.map-focus) #map{object-fit:fill;touch-action:pan-x pan-y}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow{order:5;display:grid;grid-template-columns:.53fr .53fr 1.45fr 1fr 1fr .83fr;gap:4px;padding:4px 5px 5px;margin:0;background:#10251d}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow :is(button,select){font-size:12px;min-height:42px;min-width:0;margin:0;padding:3px 2px;white-space:nowrap}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow #soundquick{display:none}
+#screen61-pause,#screen61-speed{display:none}
+#pane-world:is(:fullscreen,.map-focus) #zoomrow :is(#screen61-pause,#screen61-speed){display:block}
+#pane-world:is(:fullscreen,.map-focus) #full{color:#ffe4a8;border-color:#8c7951}
+</style><style>
+#pane-mind .j61-title{font:700 25px Georgia,serif;color:#ffe4a8;margin:4px 0 8px}
+#pane-mind .j61-date{font:700 13px system-ui;color:#f1cf88;margin:7px 0 3px;letter-spacing:.02em}
+#pane-mind .j61-entry{margin:4px 0;padding:7px 9px;min-width:0;overflow-wrap:anywhere;border:1px solid #3f584a;border-radius:9px;background:linear-gradient(112deg,#203830,#162b25)}
+#pane-mind .j61-entry small{color:#e5c184;font-size:11px;letter-spacing:.02em}
+#pane-mind .j61-entry b{display:block;color:#f2f2df;font-size:14px;margin-top:2px}
+#pane-mind .j61-entry p,#pane-mind .j61-empty{color:#c4d1c5;font-size:12px;margin:3px 0}
+#pane-mind .j61-fold{margin:8px 0;border:1px solid #3b5346;border-radius:9px;padding:0 8px;min-width:0;overflow-wrap:anywhere}
+#pane-mind .j61-fold>summary{min-height:44px;padding:10px 2px;cursor:pointer;font-weight:700;color:#f1cf88}
+#pane-mind .j61-fold>summary small{color:#c4d1c5;margin-left:5px}
+#pane-mind #log{max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+</style><style>
+#observer60 .milestone61{border-color:#796646;background:linear-gradient(120deg,#243d31,#162e25)}
+#observer60 .milestone61 h3{font-size:16px}
+#observer60 #milestone61-era{color:#c6d4c9}
+#observer60 #milestone61-next{font-size:14px;font-weight:700;margin:4px 0}
+#observer60 #milestone61-steps{padding:0;margin:3px 0 1px;list-style:none}
+#observer60 #milestone61-steps li{border-top:1px solid #3b5346;padding:4px 0;font-size:12px;overflow-wrap:anywhere}
+#observer60 #milestone61-steps .mileDone61{color:#b3dec0}#observer60 #milestone61-steps .mileTodo61{color:#f1cf88}
+</style><style>
+#pane-people #peoplefilters{gap:2px;padding-top:2px}
+#pane-people #residentfilters61>summary{font-size:12px;min-height:44px;padding:5px 8px;cursor:pointer}
+#pane-people #residentfilters61{margin:0 0 2px;border:1px solid #304a40;border-radius:8px;padding:0 7px}#pane-people #residentHousing61{font-size:12px;color:#bfd1c4;margin:4px 2px}#pane-people #people.residentgroup{margin:0}#pane-people .residentaction61{display:flex;align-items:baseline;gap:4px}#pane-people .residentaction61 .plan{flex:1;min-width:0}#pane-people .residentaction61 .residentblock61{max-width:44%;flex:none}
+#pane-people .residentgroup .person{display:block;min-height:44px;padding:3px 7px;margin:2px 0;border-radius:7px}
+#pane-people .personbody{display:block;min-width:0}
+#pane-people .residentline61{display:flex;min-width:0;align-items:baseline;gap:6px}
+#pane-people .residentline61 b,#pane-people .residentline61 small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pane-people .residentline61 b{flex:0 1 auto;font-size:14px;color:#f1f2de}
+#pane-people .residentline61 small{flex:1 1 42%;text-align:right;color:#bfd1c4;font-size:11px}
+#pane-people .personbody .plan,#pane-people .residentblock61{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.18;margin:0}
+#pane-people .residentblock61{color:#f1cf88;font-size:11px}
+</style><style>
+/* Keep ordinary map width full; when height is tight, swipe to see the edges. */
+#pane-world:not(:fullscreen):not(.map-focus) #mapwrap{overscroll-behavior:auto}
+#pane-world #mapwrap,#pane-world #map{touch-action:pan-x pan-y}
+</style><style>
+#pane-people .residentgroup .person{display:grid;grid-template-columns:32px minmax(0,1fr);gap:6px;min-height:44px}
+.residentArt61{width:32px;height:32px;flex:none;display:block;border:1px solid #58745f;border-radius:8px;overflow:hidden;background:#203b31}
+.residentArt61 svg{width:100%;height:100%;display:block}
+#edit #residentPortrait61{width:52px;height:52px;border-radius:10px}
+#edit .residentheading{min-width:0;flex:1}
+#edit #close{width:44px;height:44px}
+#edit .residentNow61{background:#1c342b;border-color:#496858;border-radius:11px;padding:7px 9px;margin:0 0 7px}
+#edit h3{font-size:13px;color:#edce8a;margin:8px 0 4px}
+#edit .residentNow61 h3{margin:0 0 4px}
+#edit #residenttask{padding:0;background:none;border:0;margin:0 0 6px;font-size:13px;overflow-wrap:anywhere}
+#edit #residenttask p{margin:3px 0}
+#edit #residenttask b{color:#eed39d}
+#edit #details{margin:0}
+#edit .residentbody>details>summary{min-height:32px}
+#edit #residentProfile61{white-space:pre-wrap;overflow-wrap:anywhere;background:#152a23;border-left:2px solid #8f7951;padding:5px 8px;color:#d9e8dc;font-size:13px}
+#edit #threshold{display:block;color:#b4cabc;margin:4px 0}
+#edit .skillLine61{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px}
+#edit .skillName61{flex:1 1 85px;min-width:0;overflow-wrap:anywhere}
+#edit .skillRank61{flex:none;border:1px solid #566d58;background:#243d31;color:#ecdaa9;border-radius:8px;padding:1px 6px;font-size:11px;line-height:1.3}
+#edit .skillPoints61{flex:none;color:#d3e6d5;font-variant-numeric:tabular-nums}
+#edit #residentSkillRanks61{font-size:12px;color:#b8cbbc;margin:8px 0;overflow-wrap:anywhere}
+</style><style>
+#pane-ai .waHead61{padding:5px 2px 3px}
+#pane-ai .aiHead61,#pane-ai .aiSummary61{display:flex;align-items:center;gap:7px}
+#pane-ai .aiIcon61{width:18px;flex:none;color:#d8b77d;text-align:center;font-size:14px;font-weight:700}
+#pane-ai .aiSummary61{font-size:12px;color:#ead09c;margin:7px 0 0}
+#pane-ai #master .aiHeadline61{margin-left:25px;font-size:14px;color:#e9f3e8}
+#pane-ai #gemmastatus{margin:3px 0 0 25px}
+#pane-ai #aiClock61:not([hidden]){display:block;margin-left:25px;color:#e7c283}
+#pane-ai #aiConnectionJump61{margin:7px 0 0;width:100%;min-height:40px}
+#pane-ai #aiConnectionJump61[hidden]{display:none}
+#pane-ai #master .waResult61{margin:4px 0 2px}
+#pane-ai details summary::after{content:'';width:6px;height:6px;flex:none;margin:0 4px;border:solid #e3c992;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#pane-ai details[open]>summary::after{transform:rotate(225deg)}
+</style><style>
+#pane-work .worksIcon62{width:21px;height:21px;vertical-align:-5px;margin-right:5px;display:inline-block;flex:0 0 21px}
+#pane-work .worksGlyph62{display:inline-block;vertical-align:middle;margin-right:2px}
+#pane-work .worksGlyph62 .worksIcon62{margin-right:3px}
+#pane-work .worksArtTitle62{min-width:0;overflow-wrap:anywhere}
+#pane-work .worksStock62{margin:4px 0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pane-work .workHypotheses62{color:#c5bd9b;margin:5px 0 2px}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
-<div class="pane" id="pane-world"><section><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
+<div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
 <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
-<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Поселение · обзор</button><div id="stats"></div></div></section>
+<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Сводка поселения</button><div id="stats" aria-label="Краткие запасы">
+<div><small>Еда</small><b id="stockFood61">—</b></div><div><small>Брёвна</small><b id="stockWood61">—</b></div>
+<div class="stockBuild61"><small>Доски</small><b id="stockBoards61">—</b><small id="stockBoardsRoad61"></small></div>
+<button id="openStores61" type="button">Все запасы</button></div></div></section>
 <div id="quick"></div>
 
-<button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></div>
+</div>
 <div class="pane" id="pane-people" hidden>
 <div class="line"><h2>Жители</h2><small id="population_summary"></small></div>
-<div id="peoplefilters"><div class="people-search"><input id="peoplequery" type="search" autocomplete="off" placeholder="Имя или профессия" aria-label="Поиск жителей"><select id="peoplesort" aria-label="Сортировка жителей"><option value="default">По списку</option><option value="name">По имени</option><option value="age">По возрасту</option><option value="health">По здоровью</option><option value="role">По профессии</option></select></div>
-<div class="agefilters" role="group" aria-label="Возраст жителей"><button data-pop="all" aria-pressed="true">Все <span id="countall">0</span></button><button data-pop="adult" aria-pressed="false">16–64 <span id="countadult">0</span></button><button data-pop="child" aria-pressed="false">Дети <span id="countchild">0</span></button><button data-pop="elder" aria-pressed="false">65+ <span id="countelder">0</span></button></div>
+<div id="peoplefilters"><div class="people-search"><input id="peoplequery" type="search" autocomplete="off" placeholder="Имя или профессия" aria-label="Поиск жителей"><select id="peoplestatus" aria-label="Статус жителей"><option value="all">Любой статус</option><option value="blocked">Нужны материалы</option></select></div>
 <p id="peoplefound" aria-live="polite"></p></div>
-<div id="peopleempty" hidden>Нет жителей по этому фильтру.</div>
-<details class="group residentgroup" id="adultgroup" open><summary id="adultcount">Взрослые</summary><div id="people"></div></details>
-<details class="group residentgroup" id="childgroup" open><summary id="childcount">Дети и ученики</summary><div id="children"></div></details>
-<details class="group residentgroup" id="eldergroup" open><summary id="eldercount">Старшие 65+</summary><div id="elders"></div></details>
+<details id="residentfilters61"><summary>Семьи и поколения</summary><p id="residentHousing61"></p><div class="settingrow"><label for="peoplesort">Сортировка</label><select id="peoplesort" aria-label="Сортировка жителей"><option value="default">По списку</option><option value="name">По имени</option><option value="age">По возрасту</option><option value="health">По здоровью</option><option value="role">По профессии</option></select></div>
+<div class="agefilters" role="group" aria-label="Возраст жителей"><button data-pop="all" aria-pressed="true">Все <span id="countall">0</span></button><button data-pop="adult" aria-pressed="false">16–64 <span id="countadult">0</span></button><button data-pop="child" aria-pressed="false">Дети <span id="countchild">0</span></button><button data-pop="elder" aria-pressed="false">65+ <span id="countelder">0</span></button></div>
 <details class="group" id="familygroup"><summary id="familycount">Семьи и связи</summary><div id="familytree"></div></details>
-<details class="group" id="memorial58"><summary id="memtitle58">Память поселения</summary><div id="dead58"></div></details><details class="group" id="generationgroup"><summary>Поколения и рождаемость</summary><p id="population_reason"></p><div id="families59"></div></details>
-</div><div class="pane" id="pane-work" hidden><h2>План Нова</h2><section class="craft58" id="route59"></section><h2>Мастерская</h2><section class="craft58"><b id="chain58"></b><p id="ideas58"></p><details><summary>Книга ресурсов и склад</summary><div id="db58"></div></details><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section><h2>Текущие работы</h2><div id="work"></div><details open><summary>Общество и обучение</summary><div id="society"></div></details></div>
-<div class="pane" id="pane-ai" hidden>
-<div id="goalcard"><h2>Текущая цель</h2><p id="goal"></p><p id="civic"></p></div>
-<h2>Связь с Gemma</h2><p id="sync53" style="color:#f3d79f"></p><small id="origin53" style="overflow-wrap:anywhere"></small><p id="gemmastatus" role="status">Проверяю сервер…</p><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><h3>Лаборатория</h3><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54"  style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a><p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал Gemma</a> · <a href="/report" target="_blank">Отчёт</a><details><summary>Архив молитв до v0.47</summary><div id="prayerlog"></div></details>
-<h2>Кукловод · Gemma</h2><section id="master"></section><details><summary>Цели и дневник правителя</summary><div id="diary49"></div></details><p id="cycleinfo"></p><div id="roster"></div>
-<details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
+<details class="group" id="generationgroup"><summary>Рождаемость и условия для семьи</summary><p id="population_reason"></p><div id="families59"></div><div class="settingrow"><label for="birth_rate">Зачатие за игровой месяц</label><select id="birth_rate"><option value="0">Пауза</option><option value="2">Низкая · 2%</option><option value="5">Естественная · 5%</option><option value="10">Повышенная · 10%</option></select></div></details>
+<details class="group" id="memorial58"><summary id="memtitle58">Память поселения</summary><div id="dead58"></div></details>
+</details>
+<div id="peopleempty" hidden>Нет жителей по этому фильтру.</div>
+<div class="residentgroup" id="people"></div>
+</div><div class="pane workai61" id="pane-work" hidden>
+<div class="waHead61"><small>ПОСЕЛЕНИЕ</small><h2>Работы сейчас</h2></div>
+<div id="work"></div>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="house" aria-hidden="true"></span>Строительство</span><small id="buildMeta61"></small></summary><div id="buildDetails61"></div><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p></details></details>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="workshop" aria-hidden="true"></span>Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
+<details class="waFold61" id="allStores61"><summary><span><span class="worksGlyph62" data-works62="store" aria-hidden="true"></span>Склад и ресурсы</span></summary><div id="db58"></div></details>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="discovery" aria-hidden="true"></span>Открытия</span><small id="discoverMeta61"></small></summary><div id="discover61"></div><p id="ideas58" class="workHypotheses62"></p></details>
+<details class="waFold61"><summary><span>Поручения жителям</span></summary><div id="supply61"></div></details>
+<details class="waFold61"><summary><span>Общество и обучение</span></summary><div id="society"></div></details></div>
+<div class="pane workai61" id="pane-ai" hidden>
+<div class="waHead61"><h2>Нова</h2></div>
+<section class="waCard61" id="aiNow61"><div class="aiHead61"><span class="aiIcon61" aria-hidden="true">◉</span><b id="aiActivity61">Проверяем связь</b></div><p id="gemmastatus" role="status">Пока нет статуса модели.</p><small id="aiClock61" hidden></small><div id="master" aria-label="Решение Новы"></div><button id="aiConnectionJump61" type="button" hidden>Проверка и подключение</button></section>
+<details class="waFold61" id="aiDiagnostics61"><summary><span>Подробности и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
+<details id="aiConnection61"><summary>Проверка и подключение</summary>
+<p class="waMeta61">Если Нова не отвечает, проверь, запущена ли локальная Gemma в Termux. Проверка генерации просит короткий ответ и не меняет план поселения.</p>
+<p id="cdiag"></p><small id="sync53"></small><small id="probe61"></small><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
+<div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
+</details>
+<details id="planDetails61"><summary>План и поручения жителям</summary><div id="planDetailsBody61"></div><p id="cycleinfo"></p><div id="roster"></div></details>
+<details><summary>Цели и стратегия</summary>
+<details class="waFold61"><summary><span>Дела поселения</span></summary><div id="goalcard"><p id="goal"></p><p id="civic"></p></div></details>
+<details class="waFold61"><summary><span>Цели и дневник правителя</span></summary><div id="diary49"></div></details>
+<details class="waFold61"><summary><span>Дерево технологий</span></summary><div id="technologies"></div></details>
+<details class="waFold61"><summary><span>История проектов и решений</span></summary><div id="architect"></div></details>
 <details><summary>Стратегия развития</summary><label for="archprofile">Общая стратегия поселения</label><textarea id="archprofile" maxlength="500"></textarea><button id="archsave">Сохранить стратегию</button></details>
-<details><summary>Диагностика плана</summary><p id="cdiag"></p><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></details>
-<details open><summary>Дерево технологий</summary><div id="technologies"></div></details><details><summary>История проектов и решений</summary><div id="architect"></div></details></div>
+</details>
+<details id="aiExports61"><summary>Тесты и журналы</summary>
+<details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
+<p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал ответов Gemma</a> · <a href="/report" target="_blank">Отчёт</a>
+<details><summary>Архив молитв до v0.47</summary><div id="prayerlog"></div></details>
+<details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
+</details>
+</details></div>
 <div class="pane" id="pane-mind" hidden>
-<div class="line"><h2>Журнал сознания</h2><a href="/mind" target="_blank">Текст ↗</a></div>
+<h2 class="j61-title">Журнал поселения</h2>
+<div id="journal61-events" aria-label="Последние важные события"></div>
+<details class="j61-fold" id="journal61-all"><summary>Все записи и подробности <small id="journal61-count"></small></summary><select id="filter" aria-label="Фильтр полных записей"><option value="all">Все события</option><option value="important">Избранные</option></select><div id="log"></div></details>
+<details class="j61-fold" id="journal61-mind"><summary>Журнал сознания</summary>
+<div class="line"><h3>Журнал сознания</h3><a href="/mind" target="_blank">Открыть текст ↗</a></div>
 <section id="overview51" class="mindentry"></section>
 <details open id="impact51"><summary>Влияние Gemma</summary><div id="measures51"></div></details>
 <select id="filter51" aria-label="Раздел журнала"><option value="all">Все записи</option><option value="ask">Молитвы и благословения</option><option value="fix">Поправки к плану</option><option value="done">Выполненные поручения</option></select>
-<h2>Хроника Новы</h2><p id="era52"></p><div id="book52"></div><div id="entries51"></div></div>
+<h2>Хроника Новы</h2><p id="era52"></p><div id="book52"></div><div id="entries51"></div></details></div>
 <div class="pane" id="pane-more" hidden>
 <h2>Изображение и звук</h2>
+<div class="settingrow"><small id="recoverMapHint61">Если карта пропала. Переключает графику на «Экономия».</small><button id="recoverMap" type="button" aria-describedby="recoverMapHint61">Восстановить карту</button></div>
 <div class="settingrow"><label for="quality">Графика</label><select id="quality"><option value="max">Максимум · 1500 × 1700</option><option value="balanced">Баланс</option><option value="eco">Экономия</option></select></div>
 <label class="avcheck"><input id="showlabels" type="checkbox"> Названия на карте</label>
 <label class="avcheck"><input id="soundenabled" type="checkbox"> Звуки мира и работы</label>
@@ -3233,26 +3658,33 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <h2>Настройки</h2>
 <div class="settingrow"><label for="speed">Скорость календаря</label><span id="speed">×1</span></div>
 <div class="settingrow"><label for="age_speed">Взросление</label><select id="age_speed"><option value="1">По календарю</option></select></div>
-<div class="settingrow"><label for="birth_rate">Зачатие за игровой месяц</label><select id="birth_rate"><option value="0">Пауза</option><option value="2">Низкая · 2%</option><option value="5">Естественная · 5%</option><option value="10">Повышенная · 10%</option></select></div>
-<details><summary>Журнал решений</summary><select id="filter"><option value="all">Все события</option><option value="important">Важные</option></select><div id="log"></div></details>
+
+
 <details><summary>Сохранение и сброс мира</summary><p class="muted">Сначала поставь мир на паузу.</p><div class="worldbuttons"><button onclick="act('backup')">Сохранить копию</button><button onclick="if(confirm('Восстановить последнюю копию?'))act('restore')">Загрузить копию</button><button class="reset" onclick="if(confirm('Начать новый мир? Старый будет сохранён в резервной копии.'))act('reset')">Новый мир / сброс</button></div><p id="worldmsg"></p></details>
 </div><div class="tabs" role="tablist"><button data-tab="world" aria-selected="true"><span>⌂</span>Мир</button><button data-tab="people"><span>♟</span>Жители</button><button data-tab="work"><span>⚒</span>Работы</button><button data-tab="ai"><span>◎</span>ИИ</button><button data-tab="mind"><span>✧</span>Журнал</button><button data-tab="more"><span>☰</span>Ещё</button></div>
 <dialog id="houseinfo"><div class="line"><h2 id="housetitle"></h2><button onclick="this.closest('dialog').close()">×</button></div><div id="housepeople"></div></dialog><dialog id="edit" aria-labelledby="name">
-<div class="residentheader"><div class="residentheading"><h2 id="name"></h2><p id="residentmeta"></p></div><button id="close" aria-label="Закрыть карточку">×</button></div>
+<div class="residentheader"><span id="residentPortrait61" class="residentArt61" aria-hidden="true"></span><div class="residentheading"><h2 id="name"></h2><p id="residentmeta"></p></div><button id="close" aria-label="Закрыть карточку">×</button></div>
 <div class="residentbody" id="residentbody">
-<div id="residenttask" class="residenttask"></div>
-<div id="details"></div><section class="craft58"><b id="stage58"></b><div id="load58"></div><progress id="mass58" max="1" value="0"></progress><p id="job58"></p></section><details><summary>Жизненный путь</summary><div id="bio58"></div></details>
-<details id="familydetail"><summary>Семья и дом</summary><div id="residentfamily"></div></details>
-<details id="skilldetail"><summary id="skilltitle">Навыки</summary><div id="residentskills"></div></details>
-<details id="residentsettings"><summary>Характер и личный промт</summary>
-<label for="style">Поведение по правилам</label><select id="style">
+<section class="residentNow61"><h3>Сейчас</h3><div id="residenttask" class="residenttask"></div><div id="details"></div></section>
+<details id="residentSkills61"><summary>Навыки и семья</summary>
+<h3 id="skilltitle">Навыки</h3><div id="residentskills"></div><p id="residentSkillRanks61" hidden></p>
+<h3>Семья и дом</h3><p id="residentPlace61"></p><div id="residentfamily"></div>
+<section class="craft58"><b id="stage58"></b><div id="load58"></div><progress id="mass58" max="1" value="0"></progress><p id="job58"></p></section>
+</details>
+<details id="residentLife61"><summary>Личность и память</summary>
+<label for="style">Стиль жителя</label><select id="style">
 <option value="careful">Осторожность</option><option value="steady">Баланс</option><option value="driven">Упорство</option></select><small id="threshold"></small>
-<p id="guide50"></p><div id="personal51"></div><label for="profile">Характер и личный промт</label><textarea id="profile" maxlength="500" rows="4"></textarea>
-<small>Текст читает локальная Gemma. Без неё действуют правила.</small></details>
-<details id="memorydetail"><summary>Последние события</summary><div id="memory"></div></details>
+<h3>Сохранённое описание и инструкция</h3><p id="residentProfile61"></p>
+<label for="profile">Изменить этот текст</label><textarea id="profile" maxlength="500" rows="4"></textarea>
+<small>Это уже существующее поле: когда Gemma готовит личное наставление, в запрос могут попасть первые 160 символов. Текст не приказывает жителю действовать напрямую.</small>
+<p id="guide50"></p><div id="personal51"></div>
+<h3>Последние события</h3><div id="memory"></div>
+<h3>Жизненный путь</h3><div id="bio58"></div>
+</details>
 </div><div class="residentfooter"><p id="saved" role="status"></p><button id="save" disabled>Сохранить изменения</button></div></dialog>
 <dialog id="observer60" aria-labelledby="observer60-title">
 <div class="ob60-head"><h2 id="observer60-title">Поселение</h2><button id="observer60-close" type="button" aria-label="Закрыть обзор">×</button></div>
+<div id="milestone61" class="ob60-card milestone61" hidden><h3>Следующий рубеж</h3><p id="milestone61-era" class="ob60-sub"></p><p id="milestone61-next"></p><ul id="milestone61-steps"></ul></div>
 <div id="observer60-stocks" class="ob60-stats" aria-label="Запасы"></div>
 <p id="observer60-transit" class="ob60-sub"></p>
 <div class="ob60-card"><h3>Жильё</h3><p id="observer60-housing" class="ob60-sub"></p><p id="observer60-project"></p><p id="observer60-reason" class="ob60-sub"></p></div>
@@ -3655,26 +4087,24 @@ function draw(s){
  canvas.setAttribute('aria-label',s.done?'Карта живого поселения, домов '+s.houses:'Строительство первого дома, досок '+s.progress)
 }
 
-let techTreeKey='',state,editing,previousLog,pending=false,posting=false,connectionFailures=0,healthProbe=false,lastStateText='',lastProgressAt=Date.now();
+let techTreeKey='',state,editing,pending=false,posting=false,connectionFailures=0,healthProbe=false,lastStateText='',lastProgressAt=Date.now();
 function el(tag,t,cls=''){const x=document.createElement(tag);x.className=cls;x.textContent=t;return x}
-const counts=['Деревья','Брёвна','Доски','Еда'];
-for(const title of counts){let cell=el('div','');cell.append(el('b',''),el('small',title));$('stats').append(cell)}
 for(let i=0;i<12;i++)$('bar').append(el('i',''));
 const cargo=p=>p.pack58?.units?' · '+p.pack58.title+' ×'+p.pack58.units:'';
 function threshold(){
- const [r,h]={careful:[76,55],steady:[48,60],driven:[28,70]}[$('style').value];
- $('threshold').textContent='При выборе между работой и перерывом отдыхает при силах ≤ '+r+'%, ест при голоде ≥ '+h+'%.'
+ $('threshold').textContent='Стиль сохраняется и отображается, но не меняет правила голода, сна или отдыха.';
 }
 let populationFilter='all',baseProfile='',baseStyle='',residentSignature='',residentWorldKey=null;
 const residentCards=new Map();
 const ageGroup=p=>p.age<16?'child':p.age>=65?'elder':'adult';
 const residentName=(s,id)=>s.people.find(q=>q.id===id)?.name||s.dead.find(q=>q.id===id)?.name||'Неизвестно';
 const homeName=p=>p.home==null?'Без дома':'Дом № '+(p.home+1);
-const roleName=p=>p.age<16?(p.age<7?'Ребёнок':'Ученик'):(p.specialty||p.role);
+const roleName=p=>p.age<16?(p.age<7?'Ребёнок':'Ученик'):
+ [p.role,p.specialty&&p.specialty.toLocaleLowerCase('ru')!==p.role?.toLocaleLowerCase('ru')?p.specialty:''].filter(Boolean).join(' · ')||'Профессия не указана';
 const placeName=p=>p.where?.startsWith('home')?homeName(p):({forest:'Лес',mill:'Лесопилка',market:'Рынок',farm:'Ферма',site:'Стройка',river:'Река',mountain:'Горы',wild:'Дикий лес',ruins:'Руины',school:'Школа'}[p.where]||'');
-function vital(name,val){
+function vital(name,val,reverse=false){
  const v=Math.max(0,Math.min(100,Math.round(val))),o=el('div','','vital'),m=el('div','','meter'),bar=el('i','');
- bar.style.width=v+'%';if(v<35)bar.classList.add('low');m.append(bar);o.append(el('span',name),el('strong',v+'%'),m);return o
+ bar.style.width=v+'%';if(reverse?v>=65:v<35)bar.classList.add('low');m.append(bar);o.append(el('span',name),el('strong',v+'%'),m);return o
 }
 function isDirty(){return $('profile').value!==baseProfile||$('style').value!==baseStyle}
 function updateSaveState(){ $('save').disabled=!state?.people.some(p=>p.id===editing)||!isDirty() }
@@ -3684,17 +4114,40 @@ function residentViewport(){
 }
 window.visualViewport?.addEventListener('resize',residentViewport);
 window.visualViewport?.addEventListener('scroll',residentViewport);
+// Rank thresholds are supplied by the live read-only view, never duplicated here.
+function renderResidentSkills61(p,s){
+ const skill=Object.entries(p.skill||{});
+ const ranks=Array.isArray(s.skill_ranks61)?s.skill_ranks61:[];
+ $('skilltitle').textContent='Навыки · '+skill.length;
+ const guide=$('residentSkillRanks61');
+ guide.hidden=!ranks.length;
+ guide.textContent=ranks.length?'Ранги по баллам: '+ranks.map(([min,title])=>title+' с '+min).join(' · ')+'.':'';
+ const rows=skill.map(([name,val])=>{
+  const data=Number.isFinite(val)?val:null;
+  const rank=data===null?null:[...ranks].reverse().find(([min])=>data>=min);
+  const row=el('div','','residentSkill61'),line=el('div','','skillLine61'),meter=el('div','','meter'),bar=el('i','');
+  line.append(el('span',name,'skillName61'),el('span',data===null?'—':String(data).replace('.',',')+' балл.','skillPoints61'));
+  if(rank)line.append(el('span',rank[1],'skillRank61'));
+  bar.style.width=Math.max(0,Math.min(100,data??0))+'%';meter.append(bar);row.append(line,meter);
+  return row;
+ });
+ $('residentskills').replaceChildren(...(rows.length?rows:[el('p','Навыков пока нет')]));
+}
 function updateResidentCard(s){
  if(!$('edit').open)return;
  const p=s.people.find(q=>q.id===editing);
  if(!p){$('residenttask').textContent='Житель больше не находится в поселении.';$('save').disabled=true;return}
- const sig=JSON.stringify([p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
+ const active=s.people[s.active?.i]?.id===p.id?s.active:null;
+ const facts=residentFacts61(p,active);
+ const sig=JSON.stringify([facts,p.profile,residentArtKey61(p),s.skill_ranks61,p.pack58,p.bio58,p.training59,p.feedback59,p.name,p.role,p.specialty,p.age,p.home,p.where,p.health,p.energy,p.hunger,p.skill,p.parents,p.partner,p.mentor,p.caregiver,p.day_off,p.care_children,s.elder,p.coins,p.carry,p.plan,p.action,p.memory,p.current_order,p.goal_progress,p.mind51,p.life51,p.lessons51,p.guide50,p.guide_day50,p.dream,p.blessing,p.last_advice,p.last_reason,s.people.filter(q=>q.parents.includes(p.id)).map(q=>q.name)]);
  if(sig===residentSignature)return;residentSignature=sig;
  $('name').textContent=p.name;
+ const art=$('residentPortrait61');if(art.dataset.id!==String(p.id)||art.dataset.key!==residentArtKey61(p)){art.replaceChildren(residentPortrait61(p));art.dataset.id=String(p.id);art.dataset.key=residentArtKey61(p)}
+ $('residentProfile61').textContent=p.profile||'Текст не задан.';
  const m51=p.mind51;
  $('personal51').replaceChildren(el('b',m51.aim),el('p',[m51.trait,m51.mood,'Близкий человек — '+m51.friend,'Частое дело — '+(m51.preferred||'пока нет')].join(' · ')),...(p.life51?.history||[]).slice(-3).reverse().map(t=>el('p',t)));
  if(p.lessons51?.length){
-  const notes=el('details','');notes.append(el('summary','Личная память · '+p.lessons51.length));
+  const notes=el('div','');notes.append(el('h3','Личная память · '+p.lessons51.length));
   for(const l of [...p.lessons51].reverse())notes.append(el('p','День '+l.day+' · '+l.advice),el('small',l.task+' · '+(l.result||l.obstacle||'нет подтверждения')));
   $('personal51').append(notes);
  }
@@ -3706,8 +4159,17 @@ function updateResidentCard(s){
  $('job58').textContent=(p.training59?'Обучение · '+p.training59.role+' '+p.training59.n+'/2 · ':'')+(p.feedback59||'')+' · '+(p.current_order?'Поручение · '+p.current_order+' · ':'')+(p.last_reason||'')+(p.guide50?' · Нова — '+p.guide50:'');
  $('bio58').replaceChildren(...[...(p.bio58||[])].reverse().map(t=>el('p',t)));
  $('residentmeta').textContent=roleName(p)+' · '+p.age+' лет · '+(p.sex==='m'?'Мужской':'Женский')+' · '+homeName(p)+(p.previous57?' · раньше '+p.previous57:'');
- $('residenttask').textContent=(p.plan||p.action||'Ожидает')+(placeName(p)?' · '+placeName(p):'')+cargo(p);
- $('details').replaceChildren(vital('Здоровье',p.health),vital('Силы',p.energy),vital('Сытость',100-p.hunger));
+ const main=$('residenttask');main.replaceChildren();
+ const item=(label,text)=>{if(!text)return;const row=el('p','');row.append(el('b',label+': '),document.createTextNode(text));main.append(row)};
+ item('Поручение',p.current_order||'Нет');
+ if(active?.label)item('Выполняет',active.label);
+ if(p.acted49)item('Последнее действие',p.action||'Нет записи');
+ else if(p.action&&!/^ожидает$/iu.test(p.action))item('Запись',p.action);
+ else if(!active?.label)item('Последнее действие','Пока не записано');
+ if(facts.waiting)item('Мешает',facts.blocker);
+ if(p.acted49&&p.last_reason&&p.last_reason!=='Пока нет решения')item('Почему тогда',p.last_reason);
+ $('details').replaceChildren(vital('Здоровье',p.health),vital('Силы',p.energy),vital('Голод',p.hunger,true));
+ $('residentPlace61').textContent=placeName(p)?'Место по записи: '+placeName(p):'';
  const children=s.people.filter(q=>q.parents.includes(p.id));
  $('residentfamily').replaceChildren(el('p',homeName(p)),el('p','Партнёр: '+(p.partner==null?'Нет':residentName(s,p.partner))),el('p','Родители: '+(p.parents.map(id=>residentName(s,id)).join(', ')||'Не указаны')),el('p','Дети: '+(children.map(q=>q.name).join(', ')||'Нет')),el('p','Монеты: '+p.coins));
  $('residentfamily').append(el('p','Причина действия: '+p.last_reason));
@@ -3719,8 +4181,7 @@ function updateResidentCard(s){
  if(p.day_off)$('residentfamily').append(el('p','Сегодня выходной (кроме срочных дел)'));
  if(p.id===s.elder)$('residentfamily').append(el('p','Избран старостой'));
  if(p.mentor!=null)$('residentfamily').append(el('p','Наставник: '+residentName(s,p.mentor)));
- const skill=Object.entries(p.skill||{});$('skilltitle').textContent='Навыки · '+skill.length;
- $('residentskills').replaceChildren(...(skill.length?skill.map(([name,val])=>{const o=el('div',''),m=el('div','','meter'),bar=el('i','');bar.style.width=Math.max(0,Math.min(100,val))+'%';m.append(bar);o.append(el('span',name+' · '+Math.round(val)+'%'),m);return o}):[el('p','Навыков пока нет')]));
+ renderResidentSkills61(p,s);
  $('memory').replaceChildren(...(p.memory.length?p.memory.slice(-8).reverse().map(t=>el('p',t)):[el('p','Пока нет записей')]));
  updateSaveState()
 }
@@ -3728,7 +4189,7 @@ function editById(id){
  const p=state?.people.find(q=>q.id===id);if(!p)return;
  editing=id;residentSignature='';baseProfile=p.profile;baseStyle=p.style;
  $('style').value=p.style;threshold();$('profile').value=p.profile;$('saved').textContent='';
- for(const key of ['familydetail','skilldetail','residentsettings','memorydetail'])$(key).open=false;
+ for(const key of ['residentSkills61','residentLife61'])$(key).open=false;
  residentViewport();$('edit').showModal();$('residentbody').scrollTop=0;updateResidentCard(state)
 }
 function edit(i){const p=state?.people[i];if(p)editById(p.id)}
@@ -3743,28 +4204,89 @@ function sortedResidents(pp,order){
  else if(order==='role')list.sort((a,b)=>roleName(a).localeCompare(roleName(b),'ru')||a.name.localeCompare(b.name,'ru')||a.id-b.id);
  return list
 }
-function residentCard(p,activeId){
- let card=residentCards.get(p.id);if(!card){const b=el('button','','person');b.type='button';b.onclick=()=>editById(p.id);card={b,sig:''};residentCards.set(p.id,card)}
- const sig=JSON.stringify([p.name,p.age,p.role,p.specialty,p.home,p.plan,p.action,p.health,p.energy,p.hunger,p.id===activeId]);
+function residentFacts61(p,active){
+ const action=p.action||'Нет записи о действии';
+ const plan=p.plan||'';
+ const blocker=/^Жду (?:доски(?: |$)|материалы:)/iu.test(plan)?plan:'';
+ const resting=p.day_off||/^(?:Спать|Сон|Отдых|Отдохнуть|Восстановить силы|Выходной)/iu.test(action);
+ const live=active?.label||'';
+ return {label:live?'Сейчас':p.acted49?'Последнее':'Запись',action:live||action,
+         blocker,waiting:!!blocker&&!live&&!resting};
+}
+// Decorative, offline code-native artwork. The founder marker does not
+// depend on profession, which may change, and a namesake gets a role emblem.
+function residentArtKey61(p){
+ if(p.id===0&&p.name==='Торен'&&p.sex==='m'&&p.birth_day===-10&&p.parents?.length===0)return 'toren';
+ if(p.age<16)return 'sprout';
+ return {'лесоруб':'forest','строитель':'home','фермер':'grain','торговец':'market','рыбак':'river','учитель':'book','лекарь':'leaf'}[p.specialty]||
+     {'лесоруб':'forest','строитель':'home','фермер':'grain','торговец':'market','рыбак':'river'}[p.role]||'resident';
+}
+function residentPortrait61(p){
+ const key=residentArtKey61(p);
+ const accents=['#d3b47b','#a4c3ae','#c4ae91','#9ab6bf','#c7a292'];
+ const accent=accents[(Math.abs(p.id)||0)%accents.length];
+ const ns='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.dataset.portrait=key;
+ function shape(tag,props){
+  const node=document.createElementNS(ns,tag);for(const [name,value] of Object.entries(props))node.setAttribute(name,value);
+  svg.append(node);
+ }
+ const path=(d,fill)=>shape('path',{d,fill});
+ shape('rect',{width:64,height:64,rx:9,fill:'#253e34'});
+ shape('circle',{cx:32,cy:30,r:26,fill:key==='toren'?'#7c8b64':'#345448'});
+ path('M0 55 16 39 32 49 47 31 64 49V64H0Z','#1a322a');
+ if(key==='toren'){
+  path('M2 46 13 29h-5l9-13 8 13h-4l10 17H2Zm40 1 8-15h-4l8-14 8 14h-4l6 15Z','#354b39');
+  path('M4 64q2-16 18-22l8-3 15 5q13 4 16 20Z','#27372b');
+  path('M14 64l10-18 10-4 15 8 3 14Z','#6c7859');
+  path('M27 34h13v12l-8 9-7-7Z','#aa7758');
+  path('M20 20q1-11 13-12 13 0 15 13l-2 17-8 9-12-4-7-12Z','#5b4637');
+  path('M25 20q9-6 18 0l1 11-6 9-9-2-5-7Z','#c99971');
+  path('M20 24l1-9 7-7 11 1 6 4 3 11-7-5-10-3-6 6-5 8Z','#42362c');
+  path('M27 31l4 5 7 1 5-5-2 9-7 4-7-4Z','#624c3c');
+  path('M27 24h5v2h-5Zm10 0h5v2h-5Z','#302f27');
+  path('M32 26h3l1 7-4-1Zm-7 18 9 8 10-7 4 6-14 8-12-9Z','#a98b58');
+  return svg;
+ }
+ const emblems={
+  forest:'M32 13 21 30h6L17 43h13v8h4v-8h13L37 30h6Z',
+  home:'M12 30 32 15l20 15-3 5-17-13-17 13Zm8 6 12-9 12 9v15H34V39h-5v12H20Z',
+  grain:'M31 22h3v30h-3Zm3 7c9-2 12-6 13-12-7 1-12 5-13 12Zm-4 6c-8-1-12-5-13-12 7 1 12 5 13 12Zm4 5c8-1 12-5 13-12-7 1-12 5-13 12Zm-4 8c-9-2-12-6-13-12 7 1 12 5 13 12Z',
+  market:'M14 27h36l-4-10H18Zm3 6h4v17h-4Zm26 0h4v17h-4ZM15 49h34v4H15Zm11-15h12v12H26Z',
+  river:'M12 34c12-12 19-11 29-4l9-5v18l-9-5c-10 7-17 8-29-4Zm8 1h3v-3h-3Z',
+  book:'M13 17q10-2 17 4v30q-7-5-17-3Zm38 0q-10-2-17 4v30q7-5 17-3Z',
+  leaf:'M17 40q2-13 13-15 3-12 19-11-1 21-13 29-11 7-19-3Zm2 11 16-16-3-3-16 16Z',
+  sprout:'M30 29q-15-1-15-14 14 0 17 12 4-12 17-12 0 13-15 14v20h-4Z',
+  resident:'M24 24a8 8 0 1 1 16 0 8 8 0 1 1-16 0ZM16 50q1-15 16-15t16 15Z'
+ };
+ path(emblems[key],accent);return svg;
+}
+function residentCard(p,active){
+ let card=residentCards.get(p.id);
+ if(!card){const b=el('button','','person');b.type='button';b.onclick=()=>editById(p.id);card={b,sig:''};residentCards.set(p.id,card)}
+ const f=residentFacts61(p,active),role=roleName(p);
+ const sig=JSON.stringify([p.name,role,f,residentArtKey61(p)]);
  if(card.sig!==sig){
-  card.sig=sig;card.b.classList.toggle('current',p.id===activeId);
-  const portrait=el('span',p.age<16?'♟':({'лесоруб':'🪓','фермер':'🌾','строитель':'⚒','торговец':'⚖','охотник':'🏹','рыбак':'🎣','травник':'🌿','грибник':'🍄','ягодник':'🫐'}[p.role]||'♟'),'portrait');
-  portrait.style.color=colors[p.id%colors.length];
-  const body=el('span','','personbody'),line=el('span','','personline'),name=el('b',p.name);
-  name.style.color=colors[p.id%colors.length];line.append(name,el('small',(p.sex==='m'?'♂ ':'♀ ')+p.age+' лет'));
-  body.append(line,el('small',roleName(p)+' · '+homeName(p)),el('span',p.plan||p.action||'Ожидает','plan'));
-  const metric=el('span','','personmetrics');
-  for(const [label,val] of [['Зд',p.health],['Сил',p.energy],['Сыт',100-p.hunger]])metric.append(el('span',label+' '+Math.round(val)+'%',val<35?'low':''));
-  card.b.replaceChildren(portrait,body,metric);
+  card.sig=sig;card.b.classList.toggle('current',!!active);
+  const line=el('span','','residentline61');
+  line.append(el('b',p.name),el('small',role));
+  const body=el('span','','personbody');
+  const action=el('span','','residentaction61');
+  action.append(el('span',f.label+': '+f.action,'plan'));
+  if(f.waiting){
+   const blocked=el('small',f.blocker,'residentblock61');blocked.title=f.blocker;
+   action.append(blocked);
+  }
+  body.append(line,action);
+  const art=el('span','','residentArt61');art.setAttribute('aria-hidden','true');art.append(residentPortrait61(p));
+  card.b.replaceChildren(art,body);
  }
  return card.b
 }
-function setGroup(s,pp,id,group,caption,activeId){
- const node=$(id),box=$(group),order=pp.map(p=>p.id).join(',');
- box.hidden=pp.length===0;
- $(caption).textContent=({adultcount:'Взрослые 16–64',childcount:'Дети и ученики',eldercount:'Старшие 65+'})[caption]+' · '+pp.length;
- const cards=pp.map(p=>residentCard(p,activeId));
- // Reuse the same nodes on each poll, only reorder when list membership changes.
+function setResidentList(s,pp,activeId){
+ const node=$('people'),order=pp.map(p=>p.id).join(',');
+ const cards=pp.map(p=>residentCard(p,p.id===activeId?s.active:null));
  if(node.dataset.order!==order){node.replaceChildren(...cards);node.dataset.order=order}
 }
 function familyDirectory(s){
@@ -3787,32 +4309,94 @@ function familyDirectory(s){
 }
 function profiles(s){
  // A new world may reuse numeric IDs. Reset cache if time moves backward.
- if(residentWorldKey!==null&&s.turn<residentWorldKey){residentCards.clear();for(const id of ['people','children','elders']){$(id).dataset.order='';$(id).replaceChildren()}}
+ if(residentWorldKey!==null&&s.turn<residentWorldKey){residentCards.clear();$('people').dataset.order='';$('people').replaceChildren()}
  residentWorldKey=s.turn;
  const pp=s.people,counts={adult:0,child:0,elder:0};pp.forEach(p=>counts[ageGroup(p)]++);
  const liveIds=new Set(pp.map(p=>p.id));for(const id of residentCards.keys())if(!liveIds.has(id))residentCards.delete(id);
- $('population_summary').textContent='Всего '+pp.length+' · домов '+s.houses+' · свободно '+Math.max(0,s.capacity-pp.length);
+ $('population_summary').textContent='Всего '+pp.length;
+ $('residentHousing61').textContent='Домов '+s.houses+' · свободных мест '+Math.max(0,s.capacity-pp.length);
  $('countall').textContent=pp.length;$('countadult').textContent=counts.adult;$('countchild').textContent=counts.child;$('countelder').textContent=counts.elder;
  $('population_reason').textContent=s.demography.explanation+' · Семей репродуктивного возраста: '+s.demography.pairs+' · Возможных пар нового поколения: '+s.demography.future_pairs+' · '+s.demography.reason+' · Шанс '+s.demography.day_rate+'% за день при выполнении условий';
  updateResidentCard(s);
  if($('pane-people').hidden)return;
  const term=$('peoplequery').value.trim().toLocaleLowerCase('ru');
- const matches=sortedResidents(pp.filter(p=>(populationFilter==='all'||ageGroup(p)===populationFilter)&&(!term||[p.name,p.role,p.specialty,roleName(p),homeName(p)].filter(Boolean).join(' ').toLocaleLowerCase('ru').includes(term))),$('peoplesort').value);
- $('peoplefound').textContent=populationFilter!=='all'||term?'Найдено '+matches.length+' из '+pp.length:'';
- $('peopleempty').hidden=matches.length>0;
+ const byMaterials=$('peoplestatus').value==='blocked';
  const activeId=s.active?.i==null?null:s.people[s.active.i]?.id;
- for(const [group,id,box,caption] of [['adult','people','adultgroup','adultcount'],['child','children','childgroup','childcount'],['elder','elders','eldergroup','eldercount']]){
-  setGroup(s,matches.filter(p=>ageGroup(p)===group),id,box,caption,activeId);
- }
+ const matches=sortedResidents(pp.filter(p=>
+   (populationFilter==='all'||ageGroup(p)===populationFilter)&&
+   (!byMaterials||residentFacts61(p,p.id===activeId?s.active:null).waiting)&&
+   (!term||[p.name,p.role,p.specialty,roleName(p),homeName(p),p.current_order].filter(Boolean).join(' ').toLocaleLowerCase('ru').includes(term))
+ ),$('peoplesort').value);
+ $('peoplefound').textContent=populationFilter!=='all'||term||byMaterials?'Найдено '+matches.length+' из '+pp.length+(populationFilter!=='all'?' · '+({adult:'16–64',child:'Дети',elder:'65+'}[populationFilter]):''):'';
+ $('peopleempty').hidden=matches.length>0;
+ setResidentList(s,matches,activeId);
  familyDirectory(s);
 }
-function showMatchingGroups(){for(const name of ['adultgroup','childgroup','eldergroup'])$(name).open=true;if(state)profiles(state)}
-$('peoplequery').oninput=showMatchingGroups;$('peoplesort').onchange=showMatchingGroups;
+function showMatchingGroups(){if(state)profiles(state)}
+$('peoplequery').oninput=showMatchingGroups;$('peoplesort').onchange=showMatchingGroups;$('peoplestatus').onchange=showMatchingGroups;
 for(const b of document.querySelectorAll('[data-pop]'))b.onclick=()=>{populationFilter=b.dataset.pop;for(const c of document.querySelectorAll('[data-pop]'))c.setAttribute('aria-pressed',String(c===b));showMatchingGroups()};
 function job(title,progress,total,worker,reason){let b=el('div','','jobcard'),line=el('div','','line');line.append(el('b',title),el('small',progress+'/'+total));let meter=el('div','','meter'),fill=el('i','');fill.style.width=Math.max(0,Math.min(100,progress/total*100))+'%';meter.append(fill);b.append(line,meter,el('p',worker),el('p',reason));return b}
+// Format existing entries only: numerical action prefixes are turns, never dates.
+function journal61Event(raw){
+ const stamped=raw.match(/^День (\d+) *[·:—] *(.*)$/i);
+ const day=stamped?Number(stamped[1]):null;
+ const text=stamped?stamped[2]:raw;
+ const event=(kind,title,detail='')=>({day,kind,title,detail});
+ let m;
+ if(text==='Дом готов'||(/^\d+ · [^·]+ · [^·]+ — /.test(text)&&/ · Дом готов(?=$| · | \()/.test(text)))return event('Стройка','Новый дом готов');
+ if(m=text.match(/^Улучшение · (Дом № \d+) · (.+)$/))return event('Стройка',m[1]+' расширен',m[2]);
+ if(text==='Открытие · школа построена')return event('Стройка','Школа построена');
+ if(m=text.match(/^Gemma · ([^·]+) — готово$/))return event('Стройка','Постройка готова: '+m[1]);
+ if(m=text.match(/^Жильё · (.+) · (дом № \d+) · жилищное ограничение снято$/))return event('Жильё',m[1]+' обрели подходящее жильё',m[2]);
+ if(m=text.match(/^Открытие · ([^·]+?)(?: · (.+))?$/)){
+  const detail=m[2]||'';
+  return detail.startsWith('найдено ') ? event('Исследование',m[1],detail) : event('Открытие',m[1],detail);
+ }
+ if(m=text.match(/^Ночь: волков замечено ([1-9]\d*)$/))return event('Защита','У поселения замечены волки','Замечено: '+m[1]);
+ if(text==='Волки держатся вдали от охраны или огня')return event('Защита','Волки держатся вдали','Помогли дозор или огонь.');
+ if(text==='Волки повредили ограждение')return event('Защита','Волки повредили ограду');
+ if(m=text.match(/^Волки проникли к запасам: потеряно еды (\d+)$/))return event('Защита','Волки добрались до запасов','Потеряно еды: '+m[1]);
+ if(m=text.match(/^Родил(?:ся|ась) ([^·]+) · родители (.+)$/))return event('Семья','Пополнение в семье: '+m[1].trim(),'Родители: '+m[2]);
+ if(m=text.match(/^Семья ждёт ребёнка · (.+)$/))return event('Семья','Семья ждёт ребёнка',m[1]);
+ if(/ создали семью$/.test(text))return event('Семья',text);
+ if(/ умер(?:ла)?$/.test(text)&&!text.includes(' · '))return event('Жители',text);
+ if(m=text.match(/^Переселение · ([^·]+) · (Принят(?:а)?|Не принят(?:а)?)(?: · .*)?$/))return event('Переселение',m[1].trim()+' · '+m[2].toLowerCase());
+ if(m=text.match(/^Выборы · (.+)$/))return event('Поселение',m[1]);
+ return null;
+}
+let journal61Key='',journal61TechnicalKey='';
+function renderJournal61(s){
+ const important=s.log.map(journal61Event).filter(Boolean).slice(0,12);
+ const key=JSON.stringify(important);
+ if(key!==journal61Key){
+  journal61Key=key;
+  let seenDay=Symbol(), dated=important.some(q=>q.day!==null);
+  const rows=[];
+  for(const e of important){
+   if(dated&&e.day!==seenDay){
+    rows.push(el('h3',e.day===null?'Без указанного дня':'День '+e.day,'j61-date'));
+    seenDay=e.day;
+   }
+   const card=el('article','','j61-entry');
+   card.append(el('small',e.kind),el('b',e.title));
+   if(e.detail)card.append(el('p',e.detail));
+   rows.push(card);
+  }
+  $('journal61-events').replaceChildren(...(rows.length?rows:[el('p','Пока нет важных событий. Остальные записи доступны ниже.','j61-empty')]));
+ }
+ $('journal61-count').textContent=String(s.log.length);
+ const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v));
+ const raw=JSON.stringify(visible);
+ if(raw!==journal61TechnicalKey){
+  journal61TechnicalKey=raw;
+  $('log').replaceChildren(...(visible.length?visible.map(v=>el('div',v,v.includes('· Gemma ·')?'model':v.includes('Просьба')?'ask':'')):[el('p','Здесь появятся решения жителей и ответы на просьбу.')]));
+ }
+}
+
 let sig51='';
 function renderMind(s){
  if($('pane-mind').hidden)return;
+ renderJournal61(s);
  const v=s.vision51, filter=$('filter51').value;
  const spent=Object.entries(s.today51.spent).map(([k,x])=>k+' −'+x).join(', ');
  $('era52').textContent=s.era52.name+' · следующий рубеж: '+s.era52.next;
@@ -3864,14 +4448,58 @@ function observer60Model(s){
  const connected=people.filter(p=>p.home!=null).length;
  return {residents,cargo:[...cargo],project,reason,connected};
 }
+// The backend's era and technology view are authoritative. These are display
+// checks, not simulation eligibility, and do not schedule work or spend goods.
+function milestone61Model(s){
+ const era=s.era52;
+ if(!era?.next)return null;
+ let next=era.next,steps=[],repeatsHousing=false;
+ if(era.level===0&&!s.done&&Number.isFinite(s.progress)){
+  repeatsHousing=true;
+  steps=[
+   [!!s.frame58,'Каркас'],
+   [s.progress>=12,'Уложено досок: '+s.progress+'/12']
+  ];
+ }
+ const id={2:'wheel_mill52',3:'lamps52',4:'rune52'}[era.level];
+ const techs=s.technologies||[];
+ const t=id&&techs.find(v=>v.tech_id===id);
+ if(t&&t.status!=='done'){
+  // Names in tech_view().requires are resolved from the actual recipe.
+  steps=(t.requires||[]).flatMap(name=>{
+   const dep=techs.find(v=>v.item===name);
+   return dep?[[dep.status==='done',name]]:[];
+  });
+  if(id==='wheel_mill52'&&typeof s.regions?.river?.found==='boolean')steps.push([s.regions.river.found,'Разведка реки']);
+  // Iron/knowledge have no construction reserve. Already started projects
+  // are excluded: supplies may have been consumed.
+  if(['iron','knowledge'].includes(t.material)&&['materials','available'].includes(t.status)&&Number.isFinite(s[t.material])&&Number.isFinite(t.cost)){
+   steps.push([s[t.material]>=t.cost,(t.material==='iron'?'Железо':'Знания')+': '+s[t.material]+'/'+t.cost]);
+  }
+ }
+ if(t&&id==='rune52'&&t.status==='done')next='Дальнейшие ремёсла';
+ return {name:era.name,next,steps:steps.slice(0,3),repeatsHousing};
+}
+function renderMilestone61(v){
+ const card=$('milestone61');
+ card.hidden=!v;
+ if(!v)return;
+ $('milestone61-era').textContent='Сейчас · '+v.name;
+ $('milestone61-next').textContent=v.next;
+ $('milestone61-steps').hidden=!v.steps.length;
+ $('milestone61-steps').replaceChildren(...v.steps.map(([ok,label])=>el('li',(ok?'Готово · ':'Не хватает · ')+label,ok?'mileDone61':'mileTodo61')));
+}
+
 let observer60Sig='';
 function renderObserver60(s){
  const d=$('observer60');
  if(!d.open)return;
  const v=observer60Model(s);
- const sig=JSON.stringify([v,s.wood,s.boards,s.food,s.houses,s.capacity]);
+ const milestone=milestone61Model(s);
+ const sig=JSON.stringify([v,s.wood,s.boards,s.food,s.houses,s.capacity,milestone]);
  if(sig===observer60Sig)return;
  observer60Sig=sig;
+ renderMilestone61(milestone);
  $('observer60-stocks').replaceChildren(...[[s.wood,'Брёвна'],[s.boards,'Доски'],[s.food,'Еда']].map(([n,label])=>{
   const box=el('div','','ob60-stat');box.append(el('b',String(n)),el('small',label));return box;
  }));
@@ -3879,6 +4507,7 @@ function renderObserver60(s){
  $('observer60-transit').textContent='В пути: '+(carried.join(' · ')||'нет записанных грузов');
  $('observer60-housing').textContent='Домов '+s.houses+' · расселено '+v.connected+' из '+v.residents.length+' · вместимость '+s.capacity;
  $('observer60-project').textContent=v.project;
+ $('observer60-project').hidden=!!milestone?.repeatsHousing;
  $('observer60-reason').textContent=v.reason;
  $('observer60-reason').hidden=!v.reason;
  $('observer60-residents').replaceChildren(...(v.residents.length?v.residents.map(([name,status,task,cls])=>{
@@ -3888,13 +4517,191 @@ function renderObserver60(s){
 $('observer60-open').onclick=()=>{$('observer60').showModal();if(state)renderObserver60(state)};
 $('observer60-close').onclick=()=>$('observer60').close();
 
+const material61={wood:'брёвна',boards:'доски',iron:'железо'};
+function roleLabel61(p){
+ if(p.age<7)return 'Ребёнок';
+ if(p.age<16)return 'Ученик';
+ return p.specialty&&p.specialty.toLowerCase()!==p.role.toLowerCase()?p.role+' · '+p.specialty:p.role;
+}
+function workLine61(title,detail){
+ const row=el('div','','waLine61');row.append(el('b',title));if(detail)row.append(el('p',detail));return row;
+}
+function aiEffectText61(name,delta){
+ const n=new Intl.NumberFormat('ru',{maximumFractionDigits:8}).format(Math.abs(delta));
+ if(delta<0)return name+': уменьшение на '+n;
+ const exact={'еда доставлена':'Доставлено еды','доски':'Прибавилось досок на складе','брёвна':'Прибавилось брёвен на складе',
+  'ремонт':'Устранено повреждений ограды','дома':'Построено домов','открытия':'Завершено разработок','деревья':'Посажено деревьев',
+  'уложено досок':'Досок ушло на работы','этапы проекта':'Выполнено этапов','постройки':'Завершено построек',
+  'железо':'Получено железа','здоровье':'Восстановлено здоровья','руда':'Получено руды','знания':'Получено знаний',
+  'навыки взрослых':'Прирост навыков взрослых','навыки детей':'Прирост навыков детей'};
+ return exact[name]?exact[name]+': '+n:name+': прибавилось '+n;
+}
+function aiHeading61(text,icon){
+ const row=el('h3','','aiSummary61'),symbol=el('span',icon,'aiIcon61');
+ symbol.setAttribute('aria-hidden','true');row.append(symbol,el('span',text));return row;
+}
+$('aiConnectionJump61').onclick=()=>{
+ const outer=$('aiDiagnostics61'),inner=$('aiConnection61');
+ outer.open=true;inner.open=true;inner.querySelector('summary').focus();inner.scrollIntoView({block:'nearest'});
+};
+function renderAIPanel61(s){
+ const g=s.gemma,plan=s.director;
+ const modes={thinking:'Модель готовит ответ',testing:'Идёт проверка на копии',disabled:'Модель выключена',
+  offline:'Модель не на связи',retry:'Ждём новой попытки',loading:'Модель загружается или занята',checking:'Проверяем связь',ready:'Модель на связи'};
+ $('aiActivity61').textContent=modes[g.status]||'Связь ещё не проверена';
+ let statusText='';
+ if(g.status==='ready'){
+  statusText=g.generation_error?'Последний ответ не получен.':g.generated?'Модель уже ответила.':plan?'В этом запуске ответа ещё не было.':'Ждём первый ответ';
+ }
+ if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
+ $('gemmastatus').hidden=!statusText;
+ const clock=$('aiClock61');clock.hidden=!s.waiting_clock53;clock.textContent=s.waiting_clock53?'Часы ждут ответа модели.':'';
+ const probe=[g.message,g.probe].filter(Boolean);$('probe61').textContent=[...new Set(probe)].join(' · ');
+ $('aiConnectionJump61').hidden=!(['offline','retry','loading'].includes(g.status)||(g.status==='ready'&&g.generation_error));
+ const stages={'Выбор стратегии':'Выбирает план','Уточнение изобретения':'Уточняет идею','Личное наставление':'Готовит совет жителю','Восстановление связи':'Проверяет связь'};
+ const box=$('master'), detail=$('planDetailsBody61');detail.replaceChildren();box.replaceChildren();
+ const activePlan=!!plan&&s.live;
+ const current=g.status==='thinking'&&stages[s.council_status]?stages[s.council_status]:activePlan?'Ответ принят · '+plan.focus:'Поселение действует по правилам';
+ box.append(aiHeading61('Что Нова делает','◎'),el('p',current,'aiHeadline61'));
+ if(activePlan&&s.queue59.length)box.append(el('p','Дальше: '+s.queue59[0],'aiHeadline61'));
+ box.append(aiHeading61('Что получилось','✓'));
+ const effects=Object.entries(plan?.effects||{}).filter(([,v])=>Number.isFinite(v)&&v!==0).map(([name,v])=>aiEffectText61(name,v));
+ const result=effects.length?(activePlan?'По принятому плану: ':'По прошлому плану: ')+effects.slice(0,2).join(' · ')+(effects.length>2?' · ещё '+(effects.length-2)+' в подробностях':''):
+  plan?'По плану пока нет подтверждённых изменений.':'Принятого плана пока нет.';
+ box.append(el('p',result,'waResult61'));
+ if(plan){
+  const headline=activePlan?'Текущий принятый план':'ПРОШЛЫЙ ПЛАН · НЕ АКТИВЕН';
+  detail.append(el('b',headline+' · №'+plan.id+' · '+plan.focus));
+  if(effects.length)detail.append(el('p','Изменения по этому плану: '+effects.join(' · ')));
+  if(plan.proposed&&plan.proposed!==plan.focus)detail.append(el('p','Изначально Gemma предложила: '+plan.proposed));
+  if(plan.reason)detail.append(el('p','Причина плана: '+plan.reason));
+  if(s.live&&s.queue59.length)detail.append(el('p','Очередь: '+s.queue59.join(' → ')));
+  if(plan.guide)detail.append(el('p','Наставление: '+plan.guide));
+  for(const value of [plan.project,plan.site?'Стройка · '+plan.site:'',plan.vision?'Курс · '+plan.vision:'',plan.check?'Проверка · '+plan.check:'',plan.arrival,s.score50,s.sites_text50,plan.fixes?.length?'Поправки правил · '+plan.fixes.join(' / '):'',s.reviews[0]?'Предыдущий план · '+s.reviews[0]:''])if(value)detail.append(el('p',value));
+ }
+ $('cycleinfo').textContent=(activePlan?'План действует':'Действуют правила')+' · '+s.council_status;
+ $('roster').replaceChildren(...s.people.map(p=>workLine61(p.name+' · '+roleLabel61(p),(p.current_order?'Поручение: '+p.current_order+' · ':'')+(p.outcome||p.action||''))));
+}
+function stockInTransit61(s,title){
+ return s.people.reduce((sum,p)=>sum+(p.pack58?.title===title?p.pack58.units:0),0);
+}
+// Static in-app art. Data only selects an existing picture; never becomes SVG markup.
+const worksArt62={
+ house:'<path fill="#9a704a" d="M4 11l8-7 8 7v9H4z"/><path fill="#bd8556" d="M2 12l10-9 10 9"/><path fill="#3a5143" d="M10 14h4v6h-4z"/>',
+ fence:'<path fill="#ac8151" d="M4 19V6l2-3 2 3v13zm12 0V6l2-3 2 3v13z"/><path d="M8 9h8m-8 6h8"/>',
+ gate:'<path fill="#9b724a" d="M3 20V5h3v15m12 0V5h3v15"/><path d="M6 9h12v10H6zM7 10l10 8m0-8l-10 8"/>',
+ frame:'<path d="M4 20V10l8-6 8 6v10M4 10h16M4 19h16m-15-1l6-7m8 7l-6-7"/>',
+ workshop:'<path fill="#ae8152" d="M3 13h18v4H3z"/><path d="M6 17v4m12-4v4M8 13V8l4-4h5v9m-7-3h5"/>',
+ store:'<path fill="#96774f" d="M4 6h16v14H4z"/><path d="M4 11h16m-13 2l10 5m0-5l-10 5m-4-9h12"/>',
+ discovery:'<path fill="#b29a65" d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/><path stroke="#8ba990" d="M19 4v4m-2-2h4"/>',
+ logs:'<path fill="#805e41" d="M4 15l9-5 6 4-9 6zM4 9l9-5 6 4-9 6z"/><ellipse fill="#c8a470" cx="6.5" cy="11" rx="3" ry="3"/><ellipse fill="#c8a470" cx="6.5" cy="17" rx="3" ry="3"/><path stroke="#866843" d="M6 10h1v2M6 16h1v2"/>',
+ boards:'<path fill="#c39a65" d="M3 15l13-8 5 3-13 8zm0-5l13-8 5 3-13 8zm0 8l2-1 3 2 11-7 2 1-13 8z"/>',
+ food:'<path fill="#ad8855" d="M4 12h16l-2 7H6z"/><path stroke="#a1b98a" d="M12 12V4m0 2L8 5m4 4l4-3m-4 4l-4-2"/>',
+ berries:'<path fill="#7ea575" stroke="#9bb587" d="M11 8Q8 2 4 6q3 4 7 2zm1 0q2-6 7-4-2 4-7 4z"/><path fill="none" stroke="#9bb587" d="M12 6v5"/><circle fill="#b9646d" stroke="#59333e" cx="9" cy="13" r="3.5"/><circle fill="#9b4e5d" stroke="#59333e" cx="16" cy="13" r="3.5"/><circle fill="#c87578" stroke="#59333e" cx="12.5" cy="18" r="3.5"/>',
+ mushrooms:'<path fill="#e1c6a1" d="M9 10h5l1 9H8z"/><path fill="#b4815d" d="M3 12q0-8 8-8t9 8q-7 3-17 0z"/><path fill="#e2b980" d="M16 15q2-5 6-1v3h-6z"/><path d="M19 17v3"/>',
+ fish:'<path fill="#8caeb2" d="M3 12l5-5q7-2 11 5-4 7-11 5zM3 12l-1-5v10z"/><circle fill="#2c413e" stroke="none" cx="15" cy="11" r="1.2"/>',
+ herbs:'<path stroke="#a9c393" fill="#799e74" d="M11 19v-7q-7 1-8-7 7 0 8 6 2-7 9-7-1 9-9 9m0 2q6-4 7 0-3 4-7 2"/>',
+ stone:'<path fill="#8e9b93" d="M3 16l4-8 6-3 7 6 1 7H4z"/><path stroke="#b1b9a7" d="M7 8l4 5 6-3m-6 3-2 5"/>',
+ ore:'<path fill="#777e72" d="M3 17l4-9 6-3 7 6 1 7H4z"/><path fill="#b48b63" d="M7 12l4-3 3 3-2 4-4-1m7-4l3 2-2 3-2-2"/>',
+ iron:'<path fill="#929f9e" d="M4 15l4-6 8-2 4 4-3 6-10 2z"/><path stroke="#c5ccba" d="M4 15l9-3 7-1m-7 1-2 5"/>',
+ book:'<path fill="#927756" d="M3 5q6-2 9 2 3-4 9-2v13q-6-1-9 2-3-3-9-2z"/><path d="M12 7v13M6 9l3 1m6 0l3-1m-12 4l3 1m6 0l3-1"/>',
+ resin:'<path fill="#c6a055" d="M12 4q6 7 6 11a6 6 0 0 1-12 0q0-4 6-11z"/><path stroke="#f4d5a1" d="M10 12q-2 4 0 5"/>',
+ glue:'<path fill="#9c855f" d="M8 7h8v4l2 3v6H6v-6l2-3z"/><path fill="#cbb17b" d="M8 4h8v3H8zm1 11h6v3H9z"/>',
+ axe:'<path stroke="#ba8b58" stroke-width="3" d="M6 20L16 5"/><path fill="#9fa9a3" d="M12 7l3-4 6 4-3 5z"/>',
+ knife:'<path fill="#c4cbb4" d="M10 14L20 4q2 6-6 12z"/><path stroke="#a27850" stroke-width="3" d="M4 20l7-7"/>',
+ rod:'<path stroke="#bb9d61" d="M4 20L16 4h4v10q0 4-3 4-2 0-2-2"/><path stroke="#9bb1ad" d="M17 10v3"/>',
+ press:'<path d="M5 20V5h14v15M5 18h14m-7-15v13m-3-7h6"/><path fill="#9b8157" d="M8 14h8v3H8z"/>',
+ saw:'<path fill="#9daea8" d="M8 11l12-6 1 3-2 2v2l-2 1v2l-3 1-5-1z"/><path fill="#8d6744" d="M3 14l4-5 3 4-3 5z"/>',
+ cart:'<path fill="#9e7650" d="M4 6h16l-3 9H7z"/><path d="M4 6L2 3"/><circle fill="#5c6550" cx="8" cy="18" r="2"/><circle fill="#5c6550" cx="16" cy="18" r="2"/>',
+ wheel:'<circle fill="#796445" cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M7 7l10 10M17 7L7 17"/><circle fill="#bc9c62" cx="12" cy="12" r="2"/>',
+ lantern:'<path fill="#a58753" d="M8 6h8l3 13H5zM9 5q3-5 6 0"/><path fill="#e8bd68" d="M9 10h6l2 6H7z"/>',
+ field:'<path stroke="#acb784" d="M6 19l2-14m4 14V4m4 15 2-13M3 20h18"/><path stroke="#cfb577" d="M5 7l3 2 3-4m-1 5l2 2 3-4m-1 4l3 2 3-4"/>',
+ water:'<path fill="#7ea3a7" d="M12 4q7 7 7 11a7 7 0 0 1-14 0q0-4 7-11z"/><path d="M8 15q1 3 4 3"/>',
+ health:'<path fill="#9d7553" d="M4 8h16v12H4zM8 8V5h8v3"/><path stroke="#e4c998" d="M12 11v6m-3-3h6"/>',
+ mountain:'<path fill="#839286" d="M3 19L10 6l4 6 3-4 5 11z"/><path stroke="#d0d3ba" d="M8 10l2 2 2-2"/>',
+ grove:'<path fill="#7e9d77" d="M3 16l4-8 4 8zm8 0l5-11 5 11z"/><path d="M7 16v4m9-4v4"/>',
+ ruins:'<path fill="#97947d" d="M4 20V8h4v12m8 0V6h4v14M3 8l5-3 7 1 3-3 3 3"/>'
+};
+const worksItems62={
+ 'Брёвна':['logs','Материал'],'Доски':['boards','Материал'],'Еда':['food','Запасы'],
+ 'Руда':['ore','Материал'],'Железо':['iron','Материал'],'Знания':['book','Знание'],
+ 'Рыба':['fish','Пища'],'Грибы':['mushrooms','Пища'],'Ягоды':['berries','Пища'],
+ 'Травы':['herbs','Добыча'],'Камень':['stone','Материал'],'Смола':['resin','Материал'],
+ 'Нож':['knife','Инструмент'],'Удочка':['rod','Инструмент'],'Топор':['axe','Инструмент'],
+ 'Клей':['glue','Материал'],'Пресс':['press','Инструмент'],'Каркас':['frame','Стройка']
+};
+const worksTech62={seed:'field',irrigation:'water',store:'store',saw:'saw',cart:'cart',axe:'axe',mine:'mountain',
+ water:'water',sanitation:'water',clinic:'health',books:'book',watch:'fence',reinforce:'fence',
+ wheel_mill52:'wheel',records52:'book',lamps52:'lantern',rune52:'lantern'};
+const worksSite62={floor:'house',school:'book',storehouse:'store',yard:'frame',river:'water',mountain:'mountain',ruins:'ruins',wild:'grove'};
+function worksSvg62(request){
+ const id=Object.hasOwn(worksArt62,request)?request:'discovery';
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [key,val] of Object.entries({viewBox:'0 0 24 24',class:'worksIcon62','aria-hidden':'true',focusable:'false','data-work-art':id,'stroke':'#dec28a','stroke-width':'1.35','stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))svg.setAttribute(key,val);
+ svg.innerHTML=worksArt62[id];
+ return svg;
+}
+function worksDecor62(row,id){
+ const title=row.querySelector('b');
+ if(title){title.prepend(worksSvg62(id));title.classList.add('worksArtTitle62')}
+ return row;
+}
+function worksStock62(text){
+ const item=text.split(' ×',1)[0], p=el('p',text,'worksStock62');
+ if(Object.hasOwn(worksItems62,item))p.prepend(worksSvg62(worksItems62[item][0]));
+ return p;
+}
+function worksDiscovery62(s,name,v){
+ const item=Object.hasOwn(worksItems62,name)?worksItems62[name]:null;
+ const food=['Ягоды','Грибы','Рыба'].includes(name);
+ const amount=s.stock58?.[name];
+ const result=Number.isFinite(amount)?'на складе '+amount+(food?' (в запасе еды)':''):food?'входит в запас еды':'';
+ return worksDecor62(workLine61(name,[item?.[1]||'Открытие',result,v.name,'День '+v.day].filter(Boolean).join(' · ')),item?.[0]||'discovery');
+}
+for(const mark of document.querySelectorAll('#pane-work [data-works62]'))mark.replaceChildren(worksSvg62(mark.dataset.works62));
+
+function renderWorks61(s,site,siteName){
+ const construction=[],crafts=[],exploration=[];
+ const onRoad=stockInTransit61(s,'Доски');
+ const boardsStatus='Доски: '+s.boards+' на складе · '+onRoad+' в пути';
+ const homesWait=s.done&&s.defense&&s.damage?'Ремонт ограды получает доски первым. ':'';
+ if(s.damage)construction.push(worksDecor62(workLine61('Ремонт ограды · повреждений '+s.damage,boardsStatus),'fence'));
+ if(!s.done||s.expand)construction.push(worksDecor62(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Уложено в дом · каркас готов':'Каркас ещё не готов',homesWait+(s.frame58?boardsStatus:s.brief58)),'house'));
+ if(site)construction.push(worksDecor62(job(siteName,site.progress,site.cost,site.kind==='floor'?'Уложено во второй этаж':'Уложено в постройку',homesWait+boardsStatus),worksSite62[site.kind]||'house'));
+ if(s.done&&s.defense&&s.fence<16)construction.push(worksDecor62(job('Ограда',s.fence,16,'Строительство',boardsStatus),'fence'));
+ if(s.done&&s.defense&&!s.gate&&s.fence===16)construction.push(worksDecor62(job('Ворота',s.gate58||0,4,'Строительство',boardsStatus),'gate'));
+ for(const project of s.projects.filter(p=>!p.done&&!p.archived)){
+   const stop=s.survival_active&&['пополнить запасы еды','забота о здоровье','расширить жильё','ремонт и защита'].includes(s.survival_goal);
+   const missing=Math.max(0,project.cost-(s[project.material]||0));
+   crafts.push(worksDecor62(job(project.item,project.progress||0,3,s.people.find(p=>p.id===project.id)?.name||'Нет исполнителя',stop?'Пауза: выживание':project.progress?'В работе':missing?'Не хватает: '+(material61[project.material]||project.material)+' ×'+missing:'Материалы доступны'),worksTech62[project.tech_id]||'workshop'));
+ }
+ if(s.expedition)exploration.push(worksDecor62(workLine61('Экспедиция · '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]||s.expedition.region),(s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя')+' · '+(s.expedition.stage==='back'?'Возвращается':'Исследует')),worksSite62[s.expedition.region]||'discovery'));
+ const active=[...construction,...crafts,...exploration];
+ const head=el('section','','waCard61');
+ if(s.live&&s.queue59.length)head.append(el('b','Шаг плана · '+s.queue59[0]));
+ else head.append(el('b',active.length?'В работе · '+active.length:'Нет активных проектов'));
+ if(s.last59)head.append(el('p','Последний итог · '+s.last59));
+ const blocks=s.people.filter(p=>p.age>=16&&p.plan&&/^(Жду |Каркас · )/.test(p.plan));
+ if(blocks.length)head.append(el('p',blocks.map(p=>p.name+': '+p.plan).join(' · ')));
+ $('work').replaceChildren(head,...active.slice(0,3));
+ $('buildMeta61').textContent=construction.length?String(construction.length):'';
+ $('buildDetails61').replaceChildren(...(construction.length?construction.map(n=>n.cloneNode(true)):[el('p','Нет активных строительных проектов','waMeta61')]),el('small','Домов: '+s.houses+' · улучшено этажей: '+s.community_stats.upgrades+(s.school?' · школа готова':'')));
+ $('craftMeta61').textContent=crafts.length?String(crafts.length):'';
+ const box=$('craftJobs61');box.replaceChildren(el('p','Руда: '+s.ore+' · железо: '+s.iron,'waMeta61'),...crafts.map(n=>n.cloneNode(true)));
+ const found=Object.entries(s.known58).filter(([,v])=>v&&Number.isFinite(v.day)).sort((a,b)=>b[1].day-a[1].day);
+ const today=found.filter(([,v])=>v.day===s.day+1).length;
+ $('discoverMeta61').replaceChildren(today?el('span','Сегодня: '+today,'waNew61'):el('span',found.length?String(found.length):''));
+ $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),el('p','Лес · деревьев на корню: '+s.trees+' (не склад)','waMeta61'),...found.slice(0,8).map(([name,v])=>worksDiscovery62(s,name,v)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
+ const guesses=Object.keys(s.ideas58).filter(k=>!s.known58[k]);
+ $('ideas58').textContent=guesses.length?'Гипотезы, не проверено: '+guesses.join(', '):'';
+ $('supply61').replaceChildren(...s.people.filter(p=>p.age>=16).map(p=>workLine61(p.name+' · '+roleLabel61(p),p.plan||p.action||'Ожидает')));
+}
+
 function render(s){
  $('families59').replaceChildren(...s.families59.map(x=>el('p',x)));
- $('route59').textContent=s.steps59;
  $('chain58').textContent=s.brief58;
- $('ideas58').textContent=Object.keys(s.ideas58).map(k=>k+' · '+(s.known58[k]?'открыто':'гипотеза')+' · '+s.ideas58[k].tool).join(' / ');
  const k58=JSON.stringify(s.db58);
- if(k58!==dbKey58){dbKey58=k58;$('db58').replaceChildren(...s.db58.map(t=>el('p',t)))}
+ if(k58!==dbKey58){dbKey58=k58;$('db58').replaceChildren(...s.db58.map(worksStock62))}
  const tomb=JSON.stringify(s.dead.map(p=>[p.id,p.death_day]));
  if(tomb!==deadKey58){deadKey58=tomb;$('memtitle58').textContent='Память поселения · '+s.dead.length;
  $('dead58').replaceChildren(...[...s.dead].reverse().map(q=>{
@@ -3902,31 +4709,16 @@ function render(s){
 
  renderMind(s);
  state=s;
+ renderScreen61(s);
  renderObserver60(s);
  updateAudio(s);
  if(!$('agentprofile').dataset.loaded){$('agentprofile').value=s.council_profiles[$('agent').value];$('agentprofile').dataset.loaded='1'}
- const plan=s.director;
- $('master').replaceChildren(el('b',plan?'№'+plan.id+' · '+plan.focus+(plan.proposed!==plan.focus?' (Gemma предложила «'+plan.proposed+'»)':''):'Общий план'),el('p',plan?(plan.proposed!==plan.focus?'До проверки · ':'')+plan.reason:'Запусти мир с включённой Gemma. До получения плана работают правила.'));
- if(plan){
- $('master').append(el('p','Курс · '+plan.vision),el('p','Проверка · '+plan.check));
- $('master').append(el('p','Итог поручений · '+(Object.entries(plan.effects).map(([k,v])=>k+' +'+v).join(', ')||'ждём результатов')));
- $('master').append(el('p',s.score50));
- if(plan.guide)$('master').append(el('p','Наставление · '+plan.guide));
- if(plan.site)$('master').append(el('p','План строительства · '+plan.site));
- if(plan.fixes.length)$('master').append(el('p','Проверка правил · '+plan.fixes.join(' / ')));
- if(s.reviews.length)$('master').append(el('small','Предыдущий план · '+s.reviews[0]));
- }
- if(plan)$('master').append(el('p',plan.project+' · '+plan.hits+' действий по плану'),el('small',plan.arrival||''));
-  $('diary49').replaceChildren(...s.goals_view.map(v=>el('p',v)),...s.diary49.slice(0,8).map(v=>el('p',v)));
- $('master').append(el('p',s.sites_text50));
- $('master').append(el('small','Нехватка специалистов · '+(s.gaps50.join(', ')||'нет')+' · Простой · '+(s.idle50.join(', ')||'нет')));
- $('master').append(el('p','Запасы и цель · еда '+s.food+'/'+s.reserve50.food+' · брёвна '+s.wood+'/'+s.reserve50.wood+' · доски '+s.boards+'/'+s.reserve50.boards));
- $('cycleinfo').textContent=(s.live?'План действует':'Действуют правила')+' · '+s.council_status;
- $('roster').replaceChildren(...s.people.map(p=>{const node=el('div','');node.append(el('b',p.name+' · '+(p.current_order||'По ситуации')),el('small',p.outcome||p.action));return node}));
- $('gemmastatus').textContent=s.gemma.message+' · порт 8090'+(s.gemma.probe?' · '+s.gemma.probe:'');
+ renderAIPanel61(s);
+ $('diary49').replaceChildren(...s.goals_view.map(v=>el('p',v)),...s.diary49.slice(0,8).map(v=>el('p',v)));
  $('test54').disabled=s.testing54;
  for(const id of ['suite60','copy60'])$(id).disabled=s.testing54;
  $('test54').textContent=s.testing54?'Идёт тест…':'Тест Gemma · 4 жителя';$('out54').textContent=s.lab54;
+ $('testBadge61').hidden=!s.testing54;
  $('aistats').textContent='Прямые поручения за всё время · '+s.counts49.assigned+' из '+s.counts49.work+' · Быт и ожидание · '+s.counts49.life+' · Запросов с учётом старого мира · '+s.ai_stats.requests;
  $('prayerlog').replaceChildren(...s.prayers.slice(-15).reverse().map(p=>{const d=el('div','','jobcard');d.append(el('b',p.name+' · день '+p.day),el('p',(p.request||'Старая запись')+' · '+(p.decision||'')),el('p',p.error?'Не применено: '+p.error:p.advice||p.goal||''));if(p.after)d.append(el('p','Было: '+(p.before||'—')),el('p','Стало: '+p.after));return d}));
  $('gemmatoggle').textContent=s.gemma.enabled?'Временно только правила':'Вернуть Gemma';
@@ -3958,10 +4750,14 @@ function render(s){
  if(d&&!s.expand&&!s.damage){$('title').textContent=cname;value=Math.round(d.progress/d.cost*12);$('amount').textContent=d.progress+' / '+d.cost+' досок'}
  [...$('bar').children].forEach((x,i)=>x.className=i<value?'on':'');
  $('why').textContent=s.reason;
- [...$('stats').children].forEach((x,i)=>x.firstChild.textContent=[s.trees,s.wood,s.boards,s.food][i]);
+ $('stockFood61').textContent=s.food;
+ $('stockWood61').textContent=s.wood;
+ $('stockBoards61').textContent=s.boards+' склад';
+ $('stockBoardsRoad61').textContent=stockInTransit61(s,'Доски')+' в пути';
  $('start').disabled=s.running||s.busy&&!s.running;$('stop').disabled=!s.running;$('step').disabled=s.busy||s.running;
  $('ask').disabled=s.request||s.done;
  $('ask').hidden=s.done;
+ $('manualRequest61').hidden=s.done;
  $('reply').textContent=!s.done&&s.reply?'Лесопилка — «'+s.reply+'»':'';
  const total=Math.floor(s.hour*60), stamp=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
  let status='День '+(s.day+1)+' · '+stamp+' · '+(s.waiting_clock53?'Часы ждут окончания плана':s.running?'Мир живёт':'Пауза')+(s.gemma.status==='thinking'?' · Gemma думает':'');
@@ -3969,12 +4765,7 @@ function render(s){
  $('status').textContent=s.error||status+' · '+s.council_status;
  profiles(s);
  const rows=s.projects.map(d=>{let b=el('div','');b.style.cssText='padding:10px;border-bottom:1px solid #476556';let p=s.people.find(p=>p.id===d.id);let progress=d.archived?(d.progress||0):d.done?3:d.progress||0;let reason=d.archived?'Архив · без активного эффекта':d.done?'Готово · '+(d.benefit||'Без эффекта'):progress?'В работе':s[d.material]<d.cost?'Ожидает материалы':'Готов к работе';b.append(el('b',d.item+' · '+progress+'/3'),el('p',(p?.name||'Нет исполнителя')+' · '+d.profession),el('p',d.task),el('small',reason+' · '+d.cost+' '+(({wood:'брёвна',boards:'доски',iron:'железо'}[d.material]||d.material))));return b});
- const jobs=s.projects.filter(d=>!d.done).map(d=>job(d.item,d.progress||0,3,s.people.find(p=>p.id===d.id)?.name||'Нет исполнителя',s.survival_active&&['пополнить запасы еды','забота о здоровье','расширить жильё','ремонт и защита'].includes(s.survival_goal)?'Пауза: выживание':d.progress?'В работе':s[d.material]<d.cost?'Не хватает материалов':'Материалы доступны'));
- if(d)jobs.unshift(job(cname,d.progress,d.cost,'Строители',s.boards?'Доски доступны':'Ожидает доски'));
- if(s.expand||!s.done)jobs.unshift(job('Дом № '+(s.houses+1),s.progress,12,'Строительство',s.boards?'Доски доступны':'Ожидает доски'));
- if(s.damage)jobs.unshift(job('Ремонт ограждения',Math.max(0,4-s.damage),4,'Повреждения: '+s.damage,s.boards?'Доски доступны':'Ожидает доски'));
- if(s.expedition)jobs.unshift(job('Экспедиция: '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]),(s.expedition.stage==='back'?1:0),2,s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя',s.expedition.stage==='back'?'Возвращается':'Исследует'));
- $('work').replaceChildren(el('p','Руда: '+s.ore+' · Железо: '+s.iron+' · Знания: '+s.knowledge+' · Открыто мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4'),...(jobs.length?jobs:[el('p','Нет активных проектов','muted')]),el('h2','Снабжение'),...s.people.filter(p=>p.age>=16).map(p=>el('p',p.name+' · '+(p.plan||p.action||'Ожидает'))),el('h2','Завершено · '+s.projects.filter(d=>d.done&&!d.archived).length+' · Этажей улучшено: '+stats.upgrades+(s.school?' · Школа готова':'')));
+ renderWorks61(s,d,cname);
  $('goal').textContent=!s.people.length?'Поселение вымерло':s.survival_active?'Выживание: '+s.survival_goal+' · '+s.demography.explanation+' · '+s.demography.reason:s.damage?'Ремонт ограждения · повреждений '+s.damage+'/4':s.expand||!s.done?'Построить дом':current?current.item:s.fence<16?'Достроить забор · '+s.fence+'/16':!s.gate?'Построить ворота':s.expedition?(s.regions[s.expedition.region].found?'Добывать ресурсы':'Исследовать новые земли'):(s.iron<2?'Развивать добычу железа':s.boards<4?'Пополнить запас досок':'Развивать ремёсла');
  const tech=s.technologies||[], branches=[...new Set(tech.map(x=>x.branch))];
  const tk=JSON.stringify(tech);if(!$('pane-ai').hidden&&tk!==techTreeKey){techTreeKey=tk;
@@ -3988,9 +4779,6 @@ function render(s){
     }return box
  }));}
  $('architect').replaceChildren(...(s.evaluations||[]).slice(-5).reverse().map(e=>el('p',e.project+' · '+(e.legacy?'Оценка v0.39 (история) · ':'')+e.result+' · бонус урожая +'+e.bonus+' · замеров '+e.samples+(e.observed===null?'':' · урожай за работу '+e.observed),'muted')),...rows,...s.architect_log.slice(0,5).map(x=>el('p',x,'muted')));
- const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v));const lines=visible.join('\n');if(previousLog!==lines){
- previousLog=lines;$('log').replaceChildren(...visible.map(v=>el('div',v,v.includes('· Gemma ·')?'model':v.includes('Просьба')?'ask':'')))}
- if(!lines)$('log').textContent='Здесь появятся решения жителей и ответы на просьбу.';
  if(!$("pane-world").hidden)draw(s)
 }
 async function refresh(){
@@ -4022,32 +4810,153 @@ $('quick_speed').onchange=()=>act('speed',{speed:Number($('quick_speed').value)}
 $('gemmatoggle').onclick=()=>{if(state)act('gemma',{enabled:!state.gemma.enabled})};
 $('save').onclick=()=>act('profile',{id:editing,profile:$('profile').value,style:$('style').value});
 for(const a of ['start','stop','step','ask'])$(a).onclick=()=>act(a);
-let zoom=1,fitQueued=false;
-function fitMap(){
+let zoom=1,fitQueued=false,screen61=false,screen61Overview=false,screen61Zoom=1,screen61Center=null,screen61Original=[0,0];
+function map61Geometry(w,h,focus,overview,z){
+ // One scale for both axes. Cover is for portrait focus, contain remains available.
+ const base=focus&&!overview?Math.max(w/600,h/680):Math.min(w/600,h/680);
+ const scale=base*z;
+ return [Math.max(1,Math.round(600*scale)),Math.max(1,Math.round(680*scale))];
+}
+function fitMap(anchor=null){
  const wrap=$('mapwrap'),canvas=$('map'),w=wrap.clientWidth,h=wrap.clientHeight;
  if(!w||!h)return;
- const base=Math.min(w,h*600/680);
- const width=Math.max(1,Math.floor(base*zoom)),height=Math.max(1,Math.floor(width*680/600));
+ const oldW=canvas.offsetWidth,oldH=canvas.offsetHeight;
+ const prior=screen61&&!screen61Overview&&oldW&&oldH?
+  [(wrap.scrollLeft+w/2)/oldW,(wrap.scrollTop+h/2)/oldH]:null;
+ // Ordinary zoom starts from width fit, not contain. On short screens
+ // the native viewport scrolls vertically; the art is never stretched.
+ let width,height;
+ if(screen61)[width,height]=map61Geometry(w,h,true,screen61Overview,screen61Zoom);
+ else{
+  width=Math.max(1,Math.round(w*zoom));height=Math.max(1,Math.round(width*680/600));
+ }
+ const changed=canvas.style.width!==width+'px'||canvas.style.height!==height+'px';
  if(canvas.style.width!==width+'px')canvas.style.width=width+'px';
  if(canvas.style.height!==height+'px')canvas.style.height=height+'px';
+ if(anchor){
+  const r=canvas.getBoundingClientRect();
+  wrap.scrollTo(pinch61Scroll(wrap.scrollLeft,r.left,r.width,anchor.u,anchor.x),
+                pinch61Scroll(wrap.scrollTop,r.top,r.height,anchor.v,anchor.y));
+ }else if(screen61){
+  const center=screen61Center||(changed?prior:null);
+  if(screen61Overview&&screen61Zoom===1)wrap.scrollTo(0,0);
+  else if(center)wrap.scrollTo(Math.max(0,center[0]*width-w/2),Math.max(0,center[1]*height-h/2));
+ }
+ screen61Center=null;
 }
 function requestFit(){if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;fitMap()})}
-function setZoom(v){zoom=Math.max(1,Math.min(3,v));fitMap()}
+function setZoom(v){if(screen61){if(screen61Overview)return;screen61Zoom=Math.max(1,Math.min(3,v))}else zoom=Math.max(1,Math.min(3,v));fitMap()}
 new ResizeObserver(requestFit).observe($('mapwrap'));
 window.addEventListener('resize',requestFit);requestFit();
-$('map').onclick=e=>{const r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*680/r.height;let q=mapPeople.reduce((a,b)=>Math.hypot(b.x-x,b.y-7-y)<Math.hypot(a.x-x,a.y-7-y)?b:a,{x:1e6,y:1e6});if(Math.hypot(q.x-x,q.y-7-y)<18&&q.p){editById(q.p.id);return}let h=homeSlots.findIndex(([a,b],i)=>i<state.houses&&Math.abs(a-x)<43&&y>b-75&&y<b+20);if(h>=0){let pp=state.people.filter(p=>p.home===h);$('housetitle').textContent='Дом '+(h+1)+' · '+pp.length+'/'+(state.house_levels[h]===2?6:4)+' · '+state.house_levels[h]+' эт.';$('housepeople').replaceChildren(...pp.map(p=>el('p',p.name+' · '+p.age+' лет · '+(p.caregiver?'Присмотр за детьми':p.action))));$('houseinfo').showModal()}};
-function focusLabel(){let focus=!!document.fullscreenElement||$('pane-world').classList.contains('map-focus');$('full').textContent=focus?'Выйти':'Экран';requestFit()}
+// Pinching the canvas scrolls its viewport; rendering and hit-test use the
+// same world coordinates and the same canvas bounding rectangle throughout.
+let mapPinch61=null,mapSilentTap61=0;
+function pinch61Point(a,b){
+ return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+         distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+}
+function pinch61Scroll(scroll,canvasStart,scaledLength,mapPoint,finger){
+ return Math.max(0,scroll+canvasStart+scaledLength*mapPoint-finger);
+}
+function pinch61Begin(e){
+ if(mapPinch61||e.touches.length!==2)return;
+ const [a,b]=Array.from(e.touches),point=pinch61Point(a,b);
+ const rect=$('map').getBoundingClientRect();
+ if(point.distance<8||!rect.width||!rect.height)return;
+ const clamp=(v)=>Math.max(0,Math.min(1,v));
+ mapPinch61={ids:[a.identifier,b.identifier],distance:point.distance,
+            zoom:screen61?screen61Zoom:zoom,focus:screen61,overview:screen61Overview,
+            u:clamp((point.x-rect.left)/rect.width),v:clamp((point.y-rect.top)/rect.height)};
+ if(e.cancelable)e.preventDefault();
+}
+function pinch61Move(e){
+ if(!mapPinch61){pinch61Begin(e);return}
+ const pinch=mapPinch61;
+ const [a,b]=pinch.ids.map(id=>Array.from(e.touches).find(t=>t.identifier===id));
+ if(!a||!b)return;
+ if(e.cancelable)e.preventDefault();
+ if(pinch.focus!==screen61||pinch.overview!==screen61Overview){mapPinch61=null;return}
+ const p=pinch61Point(a,b);
+ const next=Math.max(1,Math.min(3,pinch.zoom*p.distance/pinch.distance));
+ if(screen61)screen61Zoom=next;else zoom=next;
+ fitMap({x:p.x,y:p.y,u:pinch.u,v:pinch.v});
+ mapSilentTap61=performance.now()+350;
+}
+function pinch61End(e){
+ if(!mapPinch61)return;
+ if(e.cancelable)e.preventDefault();
+ mapSilentTap61=performance.now()+350;
+ if(e.type==='touchcancel'||mapPinch61.ids.some(id=>!Array.from(e.touches).some(t=>t.identifier===id)))mapPinch61=null;
+}
+const pinchWrap61=$('mapwrap');
+pinchWrap61.addEventListener('touchstart',pinch61Begin,{passive:false});
+pinchWrap61.addEventListener('touchmove',pinch61Move,{passive:false});
+pinchWrap61.addEventListener('touchend',pinch61End,{passive:false});
+pinchWrap61.addEventListener('touchcancel',pinch61End,{passive:false});
+
+$('map').onclick=e=>{if(!state||performance.now()<mapSilentTap61)return;const r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*680/r.height;let q=mapPeople.reduce((a,b)=>Math.hypot(b.x-x,b.y-7-y)<Math.hypot(a.x-x,a.y-7-y)?b:a,{x:1e6,y:1e6});if(Math.hypot(q.x-x,q.y-7-y)<18&&q.p){editById(q.p.id);return}let h=homeSlots.findIndex(([a,b],i)=>i<state.houses&&Math.abs(a-x)<43&&y>b-75&&y<b+20);if(h>=0){let pp=state.people.filter(p=>p.home===h);$('housetitle').textContent='Дом '+(h+1)+' · '+pp.length+'/'+(state.house_levels[h]===2?6:4)+' · '+state.house_levels[h]+' эт.';$('housepeople').replaceChildren(...pp.map(p=>el('p',p.name+' · '+p.age+' лет · '+(p.caregiver?'Присмотр за детьми':p.action))));$('houseinfo').showModal()}};
+function renderScreen61(s){
+ if(!screen61)return;
+ const stamp=String(Math.floor(s.hour)).padStart(2,'0')+':'+String(Math.floor(s.hour%1*60)).padStart(2,'0');
+ const active=s.active&&s.people[s.active.i];
+ $('screen61-time').textContent=stamp+(s.waiting_clock53?' · план':s.running?'':' · пауза');
+ $('screen61-world').textContent='Жителей '+s.people.length+' · '+(!s.done||s.expand?'стройка '+s.progress+'/12':'домов '+s.houses)+(active?' · '+active.name+': '+s.active.label:'');
+ $('screen61-pause').textContent=s.running?'Пауза':'Пуск';
+ $('screen61-pause').disabled=s.busy&&!s.running;
+ if(document.activeElement!==$('screen61-speed'))$('screen61-speed').value=String(s.auto51?0:s.speed);
+}
+function screen61Switch(overview){
+ mapPinch61=null;
+ screen61Overview=overview;screen61Zoom=1;screen61Center=[.53,.40];
+ $('mapwrap').classList.toggle('screen61-overview',overview);
+ $('resetzoom').textContent=overview?'К поселению':'Вся карта';
+ $('plus').disabled=$('minus').disabled=overview;
+ requestFit();
+}
+function focusLabel(){
+ const pane=$('pane-world'),focus=document.fullscreenElement===pane||pane.classList.contains('map-focus');
+ const wrap=$('mapwrap');
+ if(focus!==screen61){
+  mapPinch61=null;
+  if(focus){screen61Original=[wrap.scrollLeft,wrap.scrollTop];screen61=true;screen61Switch(false)}
+  else{
+   screen61=false;screen61Overview=false;screen61Center=null;wrap.classList.remove('screen61-overview');
+   $('resetzoom').textContent='Сброс вида';$('plus').disabled=$('minus').disabled=false;
+   requestAnimationFrame(()=>{fitMap();wrap.scrollTo(...screen61Original)});
+  }
+ }
+ $('full').textContent=focus?'Выйти':'Экран';
+ if(state)renderScreen61(state);
+ requestFit();
+}
 document.addEventListener('fullscreenchange',focusLabel);
+document.addEventListener('keydown',e=>{
+ const pane=$('pane-world');
+ if(e.key==='Escape'&&pane.classList.contains('map-focus')&&!document.querySelector('dialog[open]')){
+  pane.classList.remove('map-focus');focusLabel();
+ }
+});
 $('full').onclick=async()=>{
  const pane=$('pane-world');
  if(pane.classList.contains('map-focus')){pane.classList.remove('map-focus');focusLabel();return}
- try{if(document.fullscreenElement)await document.exitFullscreen();else await pane.requestFullscreen()}
- catch(e){pane.classList.add('map-focus')}
+ if(document.fullscreenElement===pane){await document.exitFullscreen();focusLabel();return}
+ try{await pane.requestFullscreen()}catch(e){pane.classList.add('map-focus')}
  focusLabel()
 };
-$('plus').onclick=()=>setZoom(zoom+.5);$('minus').onclick=()=>setZoom(zoom-.5);$('resetzoom').onclick=()=>{setZoom(1);$('mapwrap').scrollTo(0,0)};
+$('screen61-pause').onclick=()=>{if(state)act(state.running?'stop':'start')};
+$('screen61-speed').innerHTML=$('quick_speed').innerHTML;
+$('screen61-speed').onchange=()=>act('speed',{speed:Number($('screen61-speed').value)});
+$('plus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)+.5);
+$('minus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)-.5);
+$('resetzoom').onclick=()=>{if(screen61)screen61Switch(!screen61Overview);else{setZoom(1);$('mapwrap').scrollTo(0,0)}};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const p of document.querySelectorAll('.pane'))p.hidden=p.id!=='pane-'+b.dataset.tab;for(const t of document.querySelectorAll('[data-tab]'))t.setAttribute('aria-selected',String(t===b));$('pane-'+b.dataset.tab).scrollTop=0;if(b.dataset.tab==='mind'&&state)renderMind(state);if(b.dataset.tab==='people'&&state)profiles(state);requestFit()};
-$('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{previousLog=null;if(state)render(state)};
+$('openStores61').onclick=()=>{
+ document.querySelector('[data-tab="work"]').click();
+ const stock=$('allStores61');stock.open=true;
+ const summary=stock.querySelector('summary');summary.focus({preventScroll:true});
+ requestAnimationFrame(()=>stock.scrollIntoView({block:'start'}));
+};
+$('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{if(state)renderJournal61(state)};
 $('archsave').onclick=()=>act('strategy',{profile:$('archprofile').value});
 async function poll(){if(!document.hidden)await refresh();setTimeout(poll,connectionFailures?Math.min(5000,750*2**Math.min(connectionFailures,3)):state?.busy?(state.speed<=2?450:700):1000)}
 // Original, entirely on-device sound synthesis. No audio downloads or model calls.
