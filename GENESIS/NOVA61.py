@@ -127,6 +127,37 @@ def audit_exchange(request, response, seconds, error):
             with AUDIT.open('a',encoding='utf-8') as f: f.write(json.dumps(record,ensure_ascii=False)+'\n')
     except OSError as exc: print('AI audit:',exc,flush=True)
 
+class CachePromptUnsupported61(RuntimeError):
+    pass
+
+cache_prompt_supported61=None
+
+def cache_prompt_rejected61(status,body):
+    if status not in (400,422):
+        return False
+    detail=body.decode('utf-8','replace').lower()
+    reason=r'(?:unknown|unsupported|unrecognized) (?:request argument|parameter|field)|unexpected keyword(?: argument)?'
+    named=r'(?:'+reason+r')[ :'+chr(34)+chr(39)+r']{0,8}cache_prompt(?![a-z0-9_])'
+    # Do not mistake a body echoing cache_prompt beside an unrelated error.
+    if re.search(named,detail):
+        return True
+    try:
+        payload=json.loads(body)
+    except ValueError:
+        return False
+    if not isinstance(payload,dict):
+        return False
+    error=payload.get('error')
+    if isinstance(error,dict) and error.get('param')=='cache_prompt':
+        if error.get('code') in ('unknown_parameter','unsupported_parameter') or re.search(reason,str(error.get('message','')).lower()):
+            return True
+    errors=payload.get('detail')
+    for error in errors if isinstance(errors,list) else []:
+        if (isinstance(error,dict) and error.get('type') in ('extra_forbidden','value_error.extra')
+                and isinstance(error.get('loc'),list) and error['loc'][-1:]==['cache_prompt']):
+            return True
+    return False
+
 class GemmaTransport:
     """A cancellable HTTP request, with at most one generation in flight."""
     def __init__(self, timeout):
@@ -145,6 +176,29 @@ class GemmaTransport:
             except OSError: pass
 
     def request(self, data):
+        global cache_prompt_supported61
+        wire=data
+        if data.get('cache_prompt') is True and cache_prompt_supported61 is False:
+            wire={k:v for k,v in data.items() if k!='cache_prompt'}
+        try:
+            try:
+                return self._request(wire)
+            except CachePromptUnsupported61:
+                cache_prompt_supported61=False
+                # No retry for arbitrary 4xx/5xx, bad grammar, cancellations or timeouts.
+                with self._guard:
+                    if self._cancelled or self.deadline<=time.monotonic():
+                        raise TimeoutError('Запрос отменён или время вышло')
+                wire={k:v for k,v in wire.items() if k!='cache_prompt'}
+                return self._request(wire)
+        except Exception as exc:
+            audit_exchange(wire, None, time.monotonic()-self.started, str(exc))
+            with lock:
+                s['ai_stats']['errors']+=1
+                generation52.update(error=(str(exc) or type(exc).__name__)[:120])
+            raise
+
+    def _request(self, data):
         conn = http.client.HTTPConnection('127.0.0.1', GEMMA_PORT, timeout=3)
         try:
             conn.connect()
@@ -155,6 +209,9 @@ class GemmaTransport:
             conn.request('POST','/v1/chat/completions',json.dumps(data).encode(),{'Content-Type':'application/json','Connection':'close'})
             with conn.getresponse() as response:
                 if response.status != 200:
+                    if (data.get('cache_prompt') is True and response.status in (400,422)
+                            and cache_prompt_rejected61(response.status,response.read(4096))):
+                        raise CachePromptUnsupported61('Gemma: cache_prompt не поддерживается')
                     raise RuntimeError('Gemma HTTP '+str(response.status))
                 body=response.read(65537)
                 if len(body)>65536: raise ValueError('Слишком длинный ответ')
@@ -168,12 +225,6 @@ class GemmaTransport:
                     received56()
                     generation52.update(success=True,error='',seconds=round(time.monotonic()-self.started,1))
                 return parsed
-        except Exception as exc:
-            audit_exchange(data, None, time.monotonic()-self.started, str(exc))
-            with lock:
-                s['ai_stats']['errors']+=1
-                generation52.update(error=(str(exc) or type(exc).__name__)[:120])
-            raise
         finally:
             with self._guard: self._socket=None
             conn.close()
@@ -2405,16 +2456,31 @@ def shift57(p,valid):
     keys+=['teach','farm','saw','cut','plant','literacy','apprentice','intro','practice','train50']
     return next((v for k in keys for v in valid if v[0]==k),None)
 
+# One user message remains compatible with the same local model chat template.
+# Keep identical instructions first across council and personal requests on one
+# server slot; the first changing token should be a fact, never a role label.
+NOVA_PROMPT_PREFIX61=('Ты Нова, управляешь поселением. Выбирай по фактам: не выдумывай '
+                      'количества, учитывай запасы, здоровье и доступные действия. '
+                      'Не повторяй выполненное.\n')
+NOVA_COUNCIL_PREFIX61=(NOVA_PROMPT_PREFIX61+'Совет: если железа мало, добудь руду в горах и '
+                       'выплави железо. Для пособий нужна школа. Гипотеза запускает поиск '
+                       'нового связующего.\n')
+NOVA_PERSONAL_PREFIX61=(NOVA_PROMPT_PREFIX61+'Личное наставление: выбери занятие и дай один '
+                        'конкретный совет на ты. Формат: занятие | совет до 15 слов.\n')
+
+def council_menu61(fields,renew):
+    labels=['Цель','Проект','Кандидат','Стройка','Курс','Ресурс','Сначала','Затем','Переобучить']+renew
+    return '\n'.join(k+' — '+' / '.join(v) for k,v in zip(labels,fields))
+
 def advise57(job,strategy,orders,ask,data):
     job['stage']='Личное наставление'
     req=job['petition']
     idx=list(job['ids']).index(req['person']) if req['person'] is not None else 0
     menu=list(dict.fromkeys([orders[idx]]+job['menus'][idx]))
     job['check51']='Распределение по профессиям, грузам и запасам'
-    text=('Ресурс плана '+strategy[5]+'. Не выдумывай количества. '+ 'Ты Нова, управляешь поселением. Цель '+strategy[0]+'. '+job['personal57']+
+    text=(NOVA_PERSONAL_PREFIX61+'Цель '+strategy[0]+'. Ресурс плана '+strategy[5]+'. '+job['personal57']+
           ' Молитва: '+req['text']+' Прошлый совет: '+req.get('prior','')[:120]+
-          ' Итог: '+req.get('last','')+'. Предложено: '+orders[idx]+'. Варианты: '+', '.join(menu)+
-          '. Выбери занятие и дай один конкретный совет на ты. Учитывай самочувствие, не повторяйся. Формат: занятие | совет до 15 слов.')
+          ' Итог: '+req.get('last','')+'. Предложено: '+orders[idx]+'. Варианты: '+', '.join(menu))
     try:
         reply=ask(dict(data,messages=[dict(role='user',content=text)],grammar=grammar49([menu],True,True),max_tokens=80))
         values,advice=decode49(reply,[menu],True)
@@ -2460,7 +2526,7 @@ def make_request():
     proposal=housing_plan61()
     if proposal:
         state['новое_жильё']=housing_requirements61(proposal)
-    context=json.dumps(state,ensure_ascii=False,separators=(',',':'))
+    context=json.dumps(state,ensure_ascii=False,separators=(',',':'),sort_keys=True)
     history=s['reviews'][:1]
     renew=[h for h in HORIZONS if s['goals49'].get(h,{}).get('due',-1)<=s['day']]
     fields=[priorities(),[TECH[k][0] for k in tech]+['отложить'],['принять','отказать'] if admit else ['пропуск'],allowance50()+['позже'],courses]+[targets() for h in renew]
@@ -2469,18 +2535,17 @@ def make_request():
     if len(s['ideas58'])<8 and not any(not d.get('sampled59') and not qty58(k) for k,d in s['ideas58'].items()):resources+=['Гипотеза лес','Гипотеза горы']
     steps=menu59()
     fields[5:5]=[resources,steps,['По профессии']+steps[:-1],lessons59()]
-    labels=['Цель','Проект','Кандидат','Стройка','Курс','Ресурс','Сначала','Затем','Переобучить']+renew
-    prompt='Ты Нова. '+s['architect_profile'][:200]+'\n'+context
-    prompt+='\nПрошлый план: '+' '.join(history)[:110]+'. Выбирай по фактам. Если железа мало, добудь руду в горах и выплави железо. Для пособий нужна школа. Гипотеза запускает поиск нового связующего. Не повторяй выполненное.'
+    prompt=(NOVA_COUNCIL_PREFIX61+s['architect_profile'][:200]+'\n'
+            'Ответ по порядку через | и в конце | причина до 6 слов, закончи точкой.\n'
+            +context+'\nПрошлый план: '+' '.join(history)[:110]+'.')
     if admit:prompt+=' Пришёл '+c['name']+' '+c['specialty']
-    prompt+='\n'+'\n'.join(k+' — '+' / '.join(v) for k,v in zip(labels,fields))
-    prompt+='\nОтвет по порядку через | и в конце | причина до 6 слов, закончи точкой.'
+    prompt+='\n'+council_menu61(fields,renew)
     recipients={req['name']:req['person']}
     job=dict(clock53=s['clock_hours'],petition=req,urgent=urgent,context=context,names=[q['name'] for q in s['people']],recipients=recipients,goals=progress49(),stage='Выбор стратегии',ids=ids,menus=menus,fields=fields,renew=renew,tech=tech,candidate=c['id'] if admit else None,day=s['day'],strategy=s['architect_profile'],start=time.monotonic(),result=queue.Queue(1))
     job.update(avoid59=', '.join(s['ideas58']) or 'клей, смола',press59=bool(qty58('Пресс')),reserved59={k.casefold() for k in list(BASE58)+list(REC58)+list(sites58())+['Каркас','Название','Не знаю','По нужде','Запас есть']})
     job['routes57']={goal:[route57(p,m,goal) for p,m in zip(s['people'],menus)] for goal in fields[0]}
     job['personal57']=req.get('body57','Поселение')+' '+next((str(pack58(p))+' '+stage58(p)+' '+str(p.get('dream','')) for p in s['people'] if p['id']==req['person']),'')
-    return job,dict(messages=[dict(role='user',content=prompt)],grammar=grammar49(fields,True,True).replace('{1,120}','{1,60}'),temperature=.25,max_tokens=174,stream=False,chat_template_kwargs={'enable_thinking':False})
+    return job,dict(messages=[dict(role='user',content=prompt)],grammar=grammar49(fields,True,True).replace('{1,120}','{1,60}'),temperature=.25,max_tokens=174,stream=False,cache_prompt=True,chat_template_kwargs={'enable_thinking':False})
 
 def accept_plan(job,raw):
     lag=s['clock_hours']-job['clock53']
@@ -2679,8 +2744,9 @@ def plan501(job,data,send):
         raw=validated_strategy591(send(data)['choices'][0],job['fields'])
     except (OverflowError,RuntimeError) as e:
         if '400' not in str(e) and not isinstance(e,OverflowError): raise
-        short='Ты управляешь всеми жителями. '+job['strategy'][:240]+'\n'+job['context']+'\nЦель — '+data['messages'][0]['content'].split('\nЦель — ')[-1]
-        compact=dict(data,messages=[dict(role='user',content=short.split('Ответ по порядку')[0]+'Только команды через | без объяснения.')],grammar=grammar49(job['fields']))
+        short=(NOVA_COUNCIL_PREFIX61+job['strategy'][:240]+'\nТолько команды через | без объяснения.\n'
+               +job['context']+'\n'+council_menu61(job['fields'],job.get('renew',[])))
+        compact=dict(data,messages=[dict(role='user',content=short)],grammar=grammar49(job['fields']))
         commands=ask(compact)
         decode49(commands,job['fields'])
         raw=commands+' | Игра повторно запросила только команды.'
@@ -2696,6 +2762,76 @@ def plan501(job,data,send):
         job['miss57']='Сберегаем время после задержки'
         return raw,' | '.join([strategy[0]]+orders+[job['petition']['name'],'Ответ отложен.'])
     return raw,advise57(job,strategy,orders,ask,data)
+
+# Runtime-only evidence; neither saves nor Gemma's plan schema gain fields.
+housing_progress61=None
+council_hold61=None
+COUNCIL_HOLD_HOURS61=2.0
+HOUSING_PROGRESS_FRESH61=3.0
+
+def housing_progress_value61(world):
+    d=world.get('community_build')
+    if d and d.get('kind')=='floor' and not world['expand'] and 0<=d.get('progress',0)<d['cost']:
+        return (('floor',d['home'],d['cost'],world['houses']),d['progress'])
+    if not d and (not world['done'] or world['expand']) and world['frame58'] and 0<=world['progress']<12:
+        return (('house',world['houses'],12,world['expand']),world['progress'])
+    return None
+
+def housing_schedule_safe61(plan):
+    # Only the normal +12-h refresh from an accepted +48-h plan; manual
+    # strategy/reset requests set next_plan=0, and never enter this path.
+    due=s.get('next_plan',0)
+    return (running and s['auto51'] and director_live() and plan.get('focus')=='Жильё'
+            and due>0 and abs(due-(plan.get('until53',0)-36))<1e-8
+            and not failures59 and not s['threat'] and not s['damage']
+            and not s.get('candidate') and not s.get('expedition')
+            and s['food']>=max(10,3*len(s['people'])) and not wood_risk()
+            and not any(p['health']<90 for p in s['people'])
+            and s['boards']+boards_in_transit()>=construction_need())
+
+def housing_refresh_key61():
+    return (s['day'],s['architect_profile'],s['fence'],s['gate'],s['gate_closed'],
+            tuple((p['id'],signature(p)) for p in s['people']))
+
+def observe_housing_progress61(before):
+    global housing_progress61
+    plan=s.get('director',{})
+    if not housing_schedule_safe61(plan):
+        return
+    old=housing_progress_value61(before)
+    current=housing_progress_value61(s)
+    if old and current and old[0]==current[0] and old[1]<current[1]:
+        housing_progress61=(plan,s.get('community_build'),current,housing_refresh_key61(),s['clock_hours'])
+
+def defer_housing_refresh61():
+    global council_hold61
+    plan=s.get('director',{})
+    current=housing_progress_value61(s)
+    now=s['clock_hours']
+    due=s.get('next_plan',0)
+    hold=council_hold61
+    valid=(housing_schedule_safe61(plan) and current and housing_progress61
+           and housing_progress61[0] is plan
+           and housing_progress61[1] is s.get('community_build')
+           and housing_progress61[2]==current
+           and housing_progress61[3]==housing_refresh_key61()
+           and 0<=now-housing_progress61[4]<HOUSING_PROGRESS_FRESH61
+           and not night() and any(fit_for_boardwork61(p) and any(a in ('take','build')
+                       for a,_,_ in options(p)) for p in adults()))
+    if hold is not None and hold[0] is plan:
+        if hold[1] is not None and valid and hold[2]==housing_refresh_key61() and now<hold[1]:
+            return True
+        # A broken condition consumes the defer, including if a request fails.
+        council_hold61=(plan,None,None)
+        return False
+    if not valid or now>=due+COUNCIL_HOLD_HOURS61:
+        return False
+    deadline=min(due+COUNCIL_HOLD_HOURS61,plan['until53'])
+    if now>=deadline:
+        return False
+    council_hold61=(plan,deadline,housing_refresh_key61())
+    s['director_diag']='Действующий план · стройка продвигается, повторный совет ненадолго отложен'
+    return True
 
 def director_tick():
     global council_pending,brain_retry_at,failures59
@@ -2727,6 +2863,7 @@ def director_tick():
             brain_retry_at=time.monotonic()+min(300,15*2**failures59)
         return
     if s['clock_hours']<s.get('next_plan',0) or not brain_ready() or not s['people']: return
+    if defer_housing_refresh61(): return
     job,data=make_request()
     job['recover59']=bool(failures59)
     s['director_diag']='Основной мир · запрос стратегии отправляется'
@@ -2881,6 +3018,7 @@ def step(auto=False, reserved=False, resident_id=None):
                 assign_homes()
                 active = None
                 if resident_id is None: save()
+                if a=='build': observe_housing_progress61(before)
                 last_turn_at=time.monotonic()
                 if chosen: audit_exchange({'event':'executed','id':p['round'],'name':p['name'],'order':p['order']},dict(action=a,result=result,source=source,clock_hours=s['clock_hours']),0,None)
             except Exception:
@@ -3279,6 +3417,14 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #pane-mind .j61-fold>summary{min-height:44px;padding:10px 2px;cursor:pointer;font-weight:700;color:#f1cf88}
 #pane-mind .j61-fold>summary small{color:#c4d1c5;margin-left:5px}
 #pane-mind #log{max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+</style><style>
+#observer60 .milestone61{border-color:#796646;background:linear-gradient(120deg,#243d31,#162e25)}
+#observer60 .milestone61 h3{font-size:16px}
+#observer60 #milestone61-era{color:#c6d4c9}
+#observer60 #milestone61-next{font-size:14px;font-weight:700;margin:4px 0}
+#observer60 #milestone61-steps{padding:0;margin:3px 0 1px;list-style:none}
+#observer60 #milestone61-steps li{border-top:1px solid #3b5346;padding:4px 0;font-size:12px;overflow-wrap:anywhere}
+#observer60 #milestone61-steps .mileDone61{color:#b3dec0}#observer60 #milestone61-steps .mileTodo61{color:#f1cf88}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3371,6 +3517,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 </div><div class="residentfooter"><p id="saved" role="status"></p><button id="save" disabled>Сохранить изменения</button></div></dialog>
 <dialog id="observer60" aria-labelledby="observer60-title">
 <div class="ob60-head"><h2 id="observer60-title">Поселение</h2><button id="observer60-close" type="button" aria-label="Закрыть обзор">×</button></div>
+<div id="milestone61" class="ob60-card milestone61" hidden><h3>Следующий рубеж</h3><p id="milestone61-era" class="ob60-sub"></p><p id="milestone61-next"></p><ul id="milestone61-steps"></ul></div>
 <div id="observer60-stocks" class="ob60-stats" aria-label="Запасы"></div>
 <p id="observer60-transit" class="ob60-sub"></p>
 <div class="ob60-card"><h3>Жильё</h3><p id="observer60-housing" class="ob60-sub"></p><p id="observer60-project"></p><p id="observer60-reason" class="ob60-sub"></p></div>
@@ -4038,14 +4185,58 @@ function observer60Model(s){
  const connected=people.filter(p=>p.home!=null).length;
  return {residents,cargo:[...cargo],project,reason,connected};
 }
+// The backend's era and technology view are authoritative. These are display
+// checks, not simulation eligibility, and do not schedule work or spend goods.
+function milestone61Model(s){
+ const era=s.era52;
+ if(!era?.next)return null;
+ let next=era.next,steps=[],repeatsHousing=false;
+ if(era.level===0&&!s.done&&Number.isFinite(s.progress)){
+  repeatsHousing=true;
+  steps=[
+   [!!s.frame58,'Каркас'],
+   [s.progress>=12,'Уложено досок: '+s.progress+'/12']
+  ];
+ }
+ const id={2:'wheel_mill52',3:'lamps52',4:'rune52'}[era.level];
+ const techs=s.technologies||[];
+ const t=id&&techs.find(v=>v.tech_id===id);
+ if(t&&t.status!=='done'){
+  // Names in tech_view().requires are resolved from the actual recipe.
+  steps=(t.requires||[]).flatMap(name=>{
+   const dep=techs.find(v=>v.item===name);
+   return dep?[[dep.status==='done',name]]:[];
+  });
+  if(id==='wheel_mill52'&&typeof s.regions?.river?.found==='boolean')steps.push([s.regions.river.found,'Разведка реки']);
+  // Iron/knowledge have no construction reserve. Already started projects
+  // are excluded: supplies may have been consumed.
+  if(['iron','knowledge'].includes(t.material)&&['materials','available'].includes(t.status)&&Number.isFinite(s[t.material])&&Number.isFinite(t.cost)){
+   steps.push([s[t.material]>=t.cost,(t.material==='iron'?'Железо':'Знания')+': '+s[t.material]+'/'+t.cost]);
+  }
+ }
+ if(t&&id==='rune52'&&t.status==='done')next='Дальнейшие ремёсла';
+ return {name:era.name,next,steps:steps.slice(0,3),repeatsHousing};
+}
+function renderMilestone61(v){
+ const card=$('milestone61');
+ card.hidden=!v;
+ if(!v)return;
+ $('milestone61-era').textContent='Сейчас · '+v.name;
+ $('milestone61-next').textContent=v.next;
+ $('milestone61-steps').hidden=!v.steps.length;
+ $('milestone61-steps').replaceChildren(...v.steps.map(([ok,label])=>el('li',(ok?'Готово · ':'Не хватает · ')+label,ok?'mileDone61':'mileTodo61')));
+}
+
 let observer60Sig='';
 function renderObserver60(s){
  const d=$('observer60');
  if(!d.open)return;
  const v=observer60Model(s);
- const sig=JSON.stringify([v,s.wood,s.boards,s.food,s.houses,s.capacity]);
+ const milestone=milestone61Model(s);
+ const sig=JSON.stringify([v,s.wood,s.boards,s.food,s.houses,s.capacity,milestone]);
  if(sig===observer60Sig)return;
  observer60Sig=sig;
+ renderMilestone61(milestone);
  $('observer60-stocks').replaceChildren(...[[s.wood,'Брёвна'],[s.boards,'Доски'],[s.food,'Еда']].map(([n,label])=>{
   const box=el('div','','ob60-stat');box.append(el('b',String(n)),el('small',label));return box;
  }));
@@ -4053,6 +4244,7 @@ function renderObserver60(s){
  $('observer60-transit').textContent='В пути: '+(carried.join(' · ')||'нет записанных грузов');
  $('observer60-housing').textContent='Домов '+s.houses+' · расселено '+v.connected+' из '+v.residents.length+' · вместимость '+s.capacity;
  $('observer60-project').textContent=v.project;
+ $('observer60-project').hidden=!!milestone?.repeatsHousing;
  $('observer60-reason').textContent=v.reason;
  $('observer60-reason').hidden=!v.reason;
  $('observer60-residents').replaceChildren(...(v.residents.length?v.residents.map(([name,status,task,cls])=>{
