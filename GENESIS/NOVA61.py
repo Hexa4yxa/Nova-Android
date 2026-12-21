@@ -533,7 +533,11 @@ def families59():
             lines.append(f"{p['name']} и {b['name']} · до рождения {max(0,b['due']-s['day'])} дн.")
     for p,q in fertile_pairs():
         if p['id'] not in seen:
-            lines.append(p['name']+' и '+q['name']+' · '+(birth_block(p,q) or f"Условия выполнены · шанс {s['birth_rate']}% за 28 дней"))
+            block=birth_block(p,q)
+            ready=f"Условия выполнены · шанс {s['birth_rate']}% за 28 дней"
+            if not block and wolves_held_outside61():
+                ready+=' · Волки снаружи, защита держится'
+            lines.append(p['name']+' и '+q['name']+' · '+(block or ready))
     for p in s['people']:
         if p.get('partner') is not None and p['id']<p['partner'] and not any(p['id'] in [a['id'],b['id']] for a,b in fertile_pairs()):
             q=next((q for q in s['people'] if q['id']==p['partner']),None)
@@ -1027,6 +1031,22 @@ def family_housing_block(p,q):
     if type(h) is not int or not 0<=h<len(s['house_levels']) or q.get('home')!=h or housing_slots(r for r in s['people'] if r.get('home')==h)>=capacity(h): return 'Нет места в семейном доме'
     return ''
 
+def wolves_held_outside61():
+    # The raid rules already recognize active watches and fires. For family
+    # safety, also require a sound perimeter; deterrence alone isn't a wall.
+    if not (s['threat'] and night() and s['fence']==16 and s['gate'] and s['gate_closed'] and s['damage']==0):
+        return False
+    if s['fire']>s['clock_hours']:
+        return True
+    if s['watch']<=s['clock_hours']:
+        return False
+    guard_id=s.get('watch_id')
+    away=(s.get('expedition') or {}).get('id')
+    return guard_id is not None and any(
+        p['id']==guard_id and p['id']!=away and p['age']>=16 and p['health']>0 and not p.get('caregiver')
+        for p in s['people']
+    )
+
 def birth_block(p,q, *, ignore_housing=False):
     n=housing_slots(s['people'])
     if p.get('pregnancy52'): return 'Беременность уже идёт'
@@ -1035,7 +1055,7 @@ def birth_block(p,q, *, ignore_housing=False):
         block=family_housing_block(p,q)
         if block: return block
     if s['food']<max(6,2*n+2): return 'Мало еды на семью'
-    if s['threat'] or (s['damage']>=4 and not s['gate']): return 'Опасно для семьи'
+    if (s['threat'] and not wolves_held_outside61()) or (s['damage']>=4 and not s['gate']): return 'Опасно для семьи'
     if min(p['health'],q['health'])<70: return 'Родителям нужно восстановить здоровье'
     if max(p['hunger'],q['hunger'])>65: return 'Родители голодны'
     if p['birth_day']>=0:
@@ -1065,7 +1085,10 @@ def demographic():
     elif not children: risk='watch'; explanation='Нет новых поколений'
     else: risk='stable'; explanation='Есть растущее поколение'
     if pairs and not ready: reason='; '.join(dict.fromkeys(blocks))
-    elif ready: reason='Условия для зачатия выполнены'
+    elif ready:
+        reason='Условия для зачатия выполнены'
+        if wolves_held_outside61():
+            reason+=' · Волки снаружи, защита держится'
     elif potential: reason='Есть потенциальные пары, но семьи ещё не созданы'
     else: reason='Нет подходящей пары'
     if not s['birth_rate']: reason='Новые зачатия на паузе; текущие беременности продолжаются'
@@ -1429,6 +1452,25 @@ def ready_for_relief61(p):
             and not p['carry'] and not p.get('parcel58') and not night() and not s['threat']
             and p['health']>=80 and p['energy']>=65 and p['hunger']<55)
 
+def board_pickup61(p):
+    return min(capacity58(p,12)//4,4+2*int(tech_active('cart')),s['boards'],
+               max(0,construction_need()-boards_in_transit()))
+
+def fit_for_boardwork61(p):
+    # Match the normal construction priority's energy and hunger gates.
+    return p['health']>=60 and p['energy']>48 and p['hunger']<60
+
+def builder_available61():
+    for q in adults():
+        if q['role']!='строитель' or not fit_for_boardwork61(q):
+            continue
+        # Builders bypass this helper query in options(), so this isn't recursive.
+        # Read the same action gates as a real turn (meals, care, cargo, expedition,
+        # day off, social slot, training, more urgent work), not health alone.
+        if any(a in ('take','build') for a,_,_ in options(q)):
+            return True
+    return False
+
 def options(p):
     h=home(p); e=s['expedition']
     careh=("home"+str(p["care_home"])) if p.get("care_home") is not None and not night() else h
@@ -1480,7 +1522,8 @@ def options(p):
     if r=='лесоруб' and s['trees'] and (need()>0 or s['wood']<8 or any(not d['done'] and d['material']=='wood' and s['wood']<d['cost'] for d in s['projects'])): add('cut','Рубить дерево','forest')
     if (r=='торговец' or p.get('specialty')=='плотник') and s['wood']>=2 and (need() or not wood_risk()) and (s['boards']<8 or need()): add('saw','Распилить брёвна','mill')
     if r=='фермер' and s['food']<max(15,len(s['people'])*4): add('farm','Собрать урожай','farm')
-    if (not frame_needed58() or s['damage']) and s['boards'] and construction_need()>boards_in_transit() and (r=='строитель' or not any(q['role']=='строитель' and not q.get('caregiver') and q['health']>=60 and q['energy']>=45 and q['hunger']<65 for q in adults())):
+    if (not frame_needed58() or s['damage']) and board_pickup61(p)>0 and (
+            r=='строитель' or (fit_for_boardwork61(p) and not p.get('day_off') and not builder_available61())):
         add('take','Забрать доски','mill')
     if s['done']:
         if s['threat'] and not s['defense']: add('plan_fence','Предложить ограждение','site')
@@ -1611,7 +1654,7 @@ def apply(p,a,label):
     elif a=='supply': s['food']+=p['carry']; s['production']['delivered']+=p['carry']; p['carry']=0
     elif a=='take':
         p['cargo_role']='строитель'; base=min(4,s['boards'],max(0,construction_need()-boards_in_transit()))
-        p['carry']=min(capacity58(p,12)//4,4+2*int(tech_active('cart')),s['boards'],max(0,construction_need()-boards_in_transit()))
+        p['carry']=board_pickup61(p)
         tech_credit('cart',max(0,p['carry']-base)); s['boards']-=p['carry']
     elif a=='build':
         completed_homes=[]
@@ -3168,7 +3211,12 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #society{margin:5px 0 12px}
 #society p{margin:5px 0}
 </style><style>
-.workai61{overflow-wrap:anywhere}.workai61 .waHead61{padding:9px 2px 6px}.workai61 .waHead61 small{color:#ddb974;font-size:10px;letter-spacing:.16em;font-weight:700}
+</style><style>
+#pane-world #stats{grid-template-columns:minmax(0,.8fr) minmax(0,.95fr) minmax(0,1.35fr) minmax(72px,1.1fr);gap:3px;align-items:center;padding:4px 5px;text-align:center}
+#stats > div{overflow-wrap:anywhere}#stats b{line-height:1.15}#stats .stockBuild61 b{font-size:13px}
+#stats #stockBoardsRoad61{color:#a9cabb}#stats #openStores61{white-space:normal;min-width:0;min-height:38px;padding:4px;font-size:11px;color:#ead29d;background:#294238;border-color:#56715e;line-height:1.15}
+#pane-world:is(:fullscreen,.map-focus) #stats{display:none}
+</style><style>.workai61{overflow-wrap:anywhere}.workai61 .waHead61{padding:9px 2px 6px}.workai61 .waHead61 small{color:#ddb974;font-size:10px;letter-spacing:.16em;font-weight:700}
 .workai61 .waHead61 h2{font:600 23px Georgia,serif;color:#f7e9cb;margin:3px 0 5px!important}
 .workai61 .waCard61,.workai61#pane-ai #master{border:1px solid #486355;border-radius:12px;background:#1b342b;padding:10px 12px;margin:0 0 7px}
 .workai61 .waCard61 b{color:#efd09a}.workai61 .waCard61 p,.workai61 .waLine61 p{margin:3px 0;font-size:13px;color:#d1dfd3}
@@ -3224,7 +3272,10 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
 <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
-<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Поселение · обзор</button><div id="stats"></div></div></section>
+<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Поселение · обзор</button><div id="stats" aria-label="Краткие запасы">
+<div><small>Еда</small><b id="stockFood61">—</b></div><div><small>Брёвна</small><b id="stockWood61">—</b></div>
+<div class="stockBuild61"><small>Доски</small><b id="stockBoards61">—</b><small id="stockBoardsRoad61"></small></div>
+<button id="openStores61" type="button">Все запасы</button></div></div></section>
 <div id="quick"></div>
 
 </div>
@@ -3243,13 +3294,14 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <div class="waHead61"><small>ПОСЕЛЕНИЕ</small><h2>Работы сейчас</h2></div>
 <div id="work"></div>
 <details class="waFold61"><summary><span><i aria-hidden="true">⌑</i> Строительство</span><small id="buildMeta61"></small></summary><div id="buildDetails61"></div><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p></details></details>
-<details class="waFold61"><summary><span><i aria-hidden="true">⚒</i> Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Книга ресурсов и склад</summary><div id="db58"></div></details><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
+<details class="waFold61"><summary><span><i aria-hidden="true">⚒</i> Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
+<details class="waFold61" id="allStores61"><summary><span><i aria-hidden="true">▤</i> Склад и ресурсы</span></summary><div id="db58"></div></details>
 <details class="waFold61"><summary><span><i aria-hidden="true">✧</i> Открытия</span><small id="discoverMeta61"></small></summary><div id="discover61"></div><p id="ideas58"></p></details>
 <details class="waFold61"><summary><span>Поручения жителям</span></summary><div id="supply61"></div></details>
 <details class="waFold61"><summary><span>Общество и обучение</span></summary><div id="society"></div></details></div>
 <div class="pane workai61" id="pane-ai" hidden>
 <div class="waHead61"><small>ВНУТРЕННИЙ ГОЛОС</small><h2>Gemma</h2></div>
-<section class="waCard61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="sync53"></small></section>
+<section class="waCard61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="aiClock61" hidden></small></section>
 <section id="master" aria-label="Решение Gemma"></section>
 <details class="waFold61"><summary><span>Поручения и действия жителей</span></summary><p id="cycleinfo"></p><div id="roster"></div></details>
 <details class="waFold61"><summary><span>Дела поселения</span></summary><div id="goalcard"><p id="goal"></p><p id="civic"></p></div></details>
@@ -3257,7 +3309,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <details class="waFold61"><summary><span>Дерево технологий</span></summary><div id="technologies"></div></details>
 <details class="waFold61"><summary><span>История проектов и решений</span></summary><div id="architect"></div></details>
 <details class="waFold61" id="aiDiagnostics61"><summary><span>Диагностика и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
-<p id="cdiag"></p><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
+<p id="cdiag"></p><small id="sync53"></small><small id="probe61"></small><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
 <div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
 <details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
 <p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал Gemma</a> · <a href="/report" target="_blank">Отчёт</a>
@@ -3708,8 +3760,6 @@ function draw(s){
 
 let techTreeKey='',state,editing,previousLog,pending=false,posting=false,connectionFailures=0,healthProbe=false,lastStateText='',lastProgressAt=Date.now();
 function el(tag,t,cls=''){const x=document.createElement(tag);x.className=cls;x.textContent=t;return x}
-const counts=['Деревья','Брёвна','Доски','Еда'];
-for(const title of counts){let cell=el('div','');cell.append(el('b',''),el('small',title));$('stats').append(cell)}
 for(let i=0;i<12;i++)$('bar').append(el('i',''));
 const cargo=p=>p.pack58?.units?' · '+p.pack58.title+' ×'+p.pack58.units:'';
 function threshold(){
@@ -3950,16 +4000,21 @@ function workLine61(title,detail){
 }
 function renderAIPanel61(s){
  const g=s.gemma,plan=s.director;
- const modes={thinking:'Gemma генерирует',testing:'Проверка в отдельном мире',disabled:'Gemma выключена',offline:'Gemma недоступна',retry:'Ожидание следующей попытки',checking:'Проверка связи',ready:g.generated&&!g.generation_error?'Связь и генерация подтверждены':'Сервер отвечает'};
+ const modes={thinking:'Gemma думает',testing:'Проверка в отдельном мире',disabled:'Gemma выключена',offline:'Gemma недоступна',retry:'Ожидание следующей попытки',checking:'Проверка связи',ready:g.generated&&!g.generation_error?'Связь и генерация подтверждены':'Сервер отвечает'};
  $('aiActivity61').textContent=modes[g.status]||'Статус Gemma';
- const statusText=g.message+(g.probe?' · '+g.probe:'');
+ const stages={'Выбор стратегии':'выбирает план','Уточнение изобретения':'проверяет идею','Личное наставление':'готовит наставление','Восстановление связи':'восстанавливает связь'};
+ const statusText=g.status==='thinking'?(stages[s.council_status]?'Занимается: '+stages[s.council_status]:'Готовит ответ.'):
+  !g.enabled?'Жители действуют по правилам.':
+  (g.generation_error||g.status==='offline'||g.status==='retry')?'Мешает: '+g.message:g.message;
+ const clock=$('aiClock61');clock.hidden=!s.waiting_clock53;clock.textContent=s.waiting_clock53?'Мир ждёт ответа Gemma.':'';
+ $('probe61').textContent=g.probe||'';
  if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
  const box=$('master'),detailsOpen=box.querySelector('details')?.open;
  box.replaceChildren();
  if(plan){
   box.append(el('small',s.live?'ПРИНЯТЫЙ ПЛАН':'ПОСЛЕДНИЙ ПЛАН · НЕ АКТИВЕН','waMeta61'),el('p','№'+plan.id+' · '+plan.focus));
   const summary=Object.entries(plan.effects||{}).filter(([,v])=>v!==0).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(', ');
-  box.append(el('p',summary?'Результат · '+summary:'Подтверждённых изменений пока нет','waResult61'));
+  box.append(el('p',summary?'Получилось: '+summary:'Подтверждённых изменений пока нет','waResult61'));
   if(plan.proposed&&plan.proposed!==plan.focus)box.append(el('small','Изначально Gemma предложила: '+plan.proposed));
   if(plan.reason)box.append(el('p','Причина плана · '+plan.reason));
   if(s.live&&s.queue59.length)box.append(el('p','Дальше · '+s.queue59.join(' → ')));
@@ -3973,12 +4028,17 @@ function renderAIPanel61(s){
  $('cycleinfo').textContent=(s.live?'План действует':'Действуют правила')+' · '+s.council_status;
  $('roster').replaceChildren(...s.people.map(p=>workLine61(p.name+' · '+roleLabel61(p),(p.current_order?'Поручение: '+p.current_order+' · ':'')+(p.outcome||p.action||''))));
 }
+function stockInTransit61(s,title){
+ return s.people.reduce((sum,p)=>sum+(p.pack58?.title===title?p.pack58.units:0),0);
+}
 function renderWorks61(s,site,siteName){
  const construction=[],crafts=[],exploration=[];
- const boardsStatus=s.boards?'Доски на складе: '+s.boards:'На складе нет досок';
- if(s.damage)construction.push(job('Ремонт ограды',Math.max(0,4-s.damage),4,'Повреждений: '+s.damage,boardsStatus));
- if(!s.done||s.expand)construction.push(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Строительство · каркас готов':'Каркас ещё не готов',s.frame58?boardsStatus:s.brief58));
- if(site)construction.push(job(siteName,site.progress,site.cost,'Строительство',boardsStatus));
+ const onRoad=stockInTransit61(s,'Доски');
+ const boardsStatus='Доски: '+s.boards+' на складе · '+onRoad+' в пути';
+ const homesWait=s.done&&s.defense&&s.damage?'Ремонт ограды получает доски первым. ':'';
+ if(s.damage)construction.push(workLine61('Ремонт ограды · повреждений '+s.damage,boardsStatus));
+ if(!s.done||s.expand)construction.push(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Уложено в дом · каркас готов':'Каркас ещё не готов',homesWait+(s.frame58?boardsStatus:s.brief58)));
+ if(site)construction.push(job(siteName,site.progress,site.cost,site.kind==='floor'?'Уложено во второй этаж':'Уложено в постройку',homesWait+boardsStatus));
  if(s.done&&s.defense&&s.fence<16)construction.push(job('Ограда',s.fence,16,'Строительство',boardsStatus));
  if(s.done&&s.defense&&!s.gate&&s.fence===16)construction.push(job('Ворота',s.gate58||0,4,'Строительство',boardsStatus));
  for(const project of s.projects.filter(p=>!p.done&&!p.archived)){
@@ -4002,7 +4062,7 @@ function renderWorks61(s,site,siteName){
  const found=Object.entries(s.known58).filter(([,v])=>v&&Number.isFinite(v.day)).sort((a,b)=>b[1].day-a[1].day);
  const today=found.filter(([,v])=>v.day===s.day+1).length;
  $('discoverMeta61').replaceChildren(today?el('span','Сегодня: '+today,'waNew61'):el('span',found.length?String(found.length):''));
- $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),...found.slice(0,8).map(([name,v])=>workLine61(name,(v.name?v.name+' · ':'')+'День '+v.day)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
+ $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),el('p','Лес · деревьев на корню: '+s.trees+' (не склад)','waMeta61'),...found.slice(0,8).map(([name,v])=>workLine61(name,(v.name?v.name+' · ':'')+'День '+v.day)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
  const guesses=Object.keys(s.ideas58).filter(k=>!s.known58[k]);
  $('ideas58').textContent=guesses.length?'Гипотезы · '+guesses.join(', '):'';
  $('supply61').replaceChildren(...s.people.filter(p=>p.age>=16).map(p=>workLine61(p.name+' · '+roleLabel61(p),p.plan||p.action||'Ожидает')));
@@ -4061,7 +4121,10 @@ function render(s){
  if(d&&!s.expand&&!s.damage){$('title').textContent=cname;value=Math.round(d.progress/d.cost*12);$('amount').textContent=d.progress+' / '+d.cost+' досок'}
  [...$('bar').children].forEach((x,i)=>x.className=i<value?'on':'');
  $('why').textContent=s.reason;
- [...$('stats').children].forEach((x,i)=>x.firstChild.textContent=[s.trees,s.wood,s.boards,s.food][i]);
+ $('stockFood61').textContent=s.food;
+ $('stockWood61').textContent=s.wood;
+ $('stockBoards61').textContent=s.boards+' склад';
+ $('stockBoardsRoad61').textContent=stockInTransit61(s,'Доски')+' в пути';
  $('start').disabled=s.running||s.busy&&!s.running;$('stop').disabled=!s.running;$('step').disabled=s.busy||s.running;
  $('ask').disabled=s.request||s.done;
  $('ask').hidden=s.done;
@@ -4209,6 +4272,12 @@ $('plus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)+.5);
 $('minus').onclick=()=>setZoom((screen61?screen61Zoom:zoom)-.5);
 $('resetzoom').onclick=()=>{if(screen61)screen61Switch(!screen61Overview);else{setZoom(1);$('mapwrap').scrollTo(0,0)}};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const p of document.querySelectorAll('.pane'))p.hidden=p.id!=='pane-'+b.dataset.tab;for(const t of document.querySelectorAll('[data-tab]'))t.setAttribute('aria-selected',String(t===b));$('pane-'+b.dataset.tab).scrollTop=0;if(b.dataset.tab==='mind'&&state)renderMind(state);if(b.dataset.tab==='people'&&state)profiles(state);requestFit()};
+$('openStores61').onclick=()=>{
+ document.querySelector('[data-tab="work"]').click();
+ const stock=$('allStores61');stock.open=true;
+ const summary=stock.querySelector('summary');summary.focus({preventScroll:true});
+ requestAnimationFrame(()=>stock.scrollIntoView({block:'start'}));
+};
 $('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{previousLog=null;if(state)render(state)};
 $('archsave').onclick=()=>act('strategy',{profile:$('archprofile').value});
 async function poll(){if(!document.hidden)await refresh();setTimeout(poll,connectionFailures?Math.min(5000,750*2**Math.min(connectionFailures,3)):state?.busy?(state.speed<=2?450:700):1000)}
