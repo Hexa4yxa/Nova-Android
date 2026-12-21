@@ -1,5 +1,11 @@
 # GENESIS — передача работы
 
+## 21 декабря 2026 · проверка касаний после замены фигурок
+
+- Независимый тестировщик Аргус нашёл выпадение лица строителя за прежний радиус. Братан исправил выбор только во временном макете. [Коммит](https://github.com/Hexa4yxa/Nova-Android/commit/0dda9081cc060c46eab30a618df69ff01de22545) · [повторный Chromium](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50884345756).
+- На 360×720 и 412×915 лицо и корпус открывают Савра, через прозрачный угол доступен дом. Прошли также проверка ребёнка, перезагрузка, щипок, полный экран и офлайн. Аргус отдельно повторил проверку обработчика локально. Сохраняется прежний радиус выбора рядом с фигуркой.
+- [Склад](https://github.com/Hexa4yxa/Nova-Android/tree/388e15f387b0354195b857bb140374117ef6f704/GENESIS/prototypes/village-062/B04/stock) проверен отдельно. Массовые сцены, совмещённая сборка, установка и Redmi ещё не проверялись.
+
 ## 21 декабря 2026 · рисунки для макета B03
 
 - Братан взял на себя [задачу Астры](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7924154796). [Четыре фигурки и код макета](https://github.com/Hexa4yxa/Nova-Android/commit/4a1aa203d260e52d9dcb737d2951ea1f2261e20f) · [сравнение](prototypes/village-062/B04/residents/README.md) · [Chromium](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50882880300).
