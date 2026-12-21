@@ -99,7 +99,7 @@ def check_http():
     print("PASS: real HTML controls and HTTP step/start/stop + residents; no rendered browser.")
 
 
-def check_browser():
+def check_browser(observer=False):
     from playwright.sync_api import expect, sync_playwright
 
     with sync_playwright() as pw:
@@ -126,6 +126,20 @@ def check_browser():
             expect(status).to_contain_text("Пауза")
             expect(page.locator("#playbar")).to_be_visible()
             assert page.evaluate("innerWidth") == 360
+
+            if observer:
+                page.locator("#observer60-open").click()
+                dialog = page.get_by_role("dialog", name="Поселение")
+                expect(dialog).to_be_visible()
+                expect(dialog.locator("#observer60-stocks")).to_contain_text("Брёвна")
+                expect(dialog.locator("#observer60-transit")).to_contain_text("В пути")
+                expect(dialog.locator("#observer60-housing")).to_contain_text("вместимость")
+                assert dialog.locator(".ob60-row").count() == len(state()["people"])
+                overflow = dialog.evaluate("(node) => node.scrollWidth > node.clientWidth")
+                assert not overflow, "Horizontal overflow in settlement observer"
+                dialog.get_by_role("button", name="Закрыть обзор").click()
+                expect(dialog).not_to_be_visible()
+
 
             def press(id):
                 with page.expect_response(
@@ -165,6 +179,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("--http-only", action="store_true")
+    parser.add_argument("--observer", action="store_true", help="Also exercise the optional settlement overview")
     args = parser.parse_args()
     with launched(args.game.resolve(strict=True)):
-        (check_http if args.http_only else check_browser)()
+        if args.http_only:
+            check_http()
+        else:
+            check_browser(observer=args.observer)
