@@ -72,9 +72,39 @@ def builder(game, source, folder):
     assert meal[:2] == (address, f"home{address}")
 
 
+def cancellation(game, source, folder):
+    # Change the available actions between selection and the engine's validation.
+    # The target can already point at the house while the committed place is outside.
+    game.s.update(houses=1, done=True, house_levels=[1], food=100, threat=1)
+    p = game.s["people"][3]
+    p.update(role="ученик", age=9, parents=[0, 1], energy=95, hunger=0)
+    game.assign_homes()
+    before = location(game.view()["people"][3])
+    turn = game.s["turn"]
+    assert before[1] == "site" and game.options(p)[0][0] == "play"
+    options = game.options
+    pending = []
+
+    def revalidate(resident):
+        if game.active and resident is p:
+            pending.append(location(game.view()["people"][3]))
+            return []
+        return options(resident)
+
+    with patch.object(game, "options", revalidate):
+        game.step(resident_id=3)
+    assert pending == [(0, "site", *game.places["home0"], "home0")], pending
+    assert not game.error and game.s["turn"] == turn and game.active is None
+    assert location(game.view()["people"][3]) == before
+    game.save()
+    restored = boot(source, folder)
+    assert restored.loaded_save62 and location(restored.view()["people"][3]) == before
+    print("Cancelled home target", pending[0], "kept", before, "reload OK")
+
+
 if __name__ == "__main__":
     source = Path(sys.argv[1]).resolve(strict=True)
-    for check in (child, builder):
+    for check in (child, builder, cancellation):
         with TemporaryDirectory() as folder, patch.dict(os.environ, HOME=folder):
             game = boot(source, folder)
             assert not game.loaded_save62
