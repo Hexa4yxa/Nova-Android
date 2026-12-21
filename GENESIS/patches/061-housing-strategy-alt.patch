@@ -1,0 +1,153 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -517,8 +517,12 @@
+     return 'Освоено · '+r
+ def shortage59():
+     return s['iron']<4 and s['done'] and (s['ore']>=2 or s['regions']['mountain']['remaining']>0)
++HOUSE_STEP61 = 'Начать жильё'
++
+ def menu59():
+     choices=[]
++    if housing_plan61():
++        choices.append(HOUSE_STEP61)
+     if shortage59():
+         if s['ore']<2:choices.append('Добыть руду')
+         choices.append('Выплавить железо')
+@@ -543,6 +547,17 @@
+     direct59(plan)
+ def direct59(plan):
+     seq=s['queue59']
++    while seq and seq[0]==HOUSE_STEP61:
++        if s['expand'] or (s['community_build'] or {}).get('kind')=='floor':
++            record_step59('Проект жилья уже открыт')
++        elif not housing_plan61():
++            record_step59('Пропуск · жильё больше не требуется или достигнут предел')
++        elif s['community_build']:
++            # Previous construction finishes before opening another site.
++            return
++        else:
++            start_housing61(housing_plan61(), 'Gemma')
++            record_step59('Открыт проект жилья · '+housing_requirements61())
+     if not seq:return
+     role={'Добыть руду':'разведка','Выплавить железо':'плавка','Доставить еду':'снабжение','Привезти брёвна':'древесина','Распилить брёвна':'доски','Строить':'строительство'}.get(seq[0])
+     if seq[0]=='Построить школу' and not s['school'] and not s['community_build'] and not s['expand'] and not need_housing() and s['boards']>=8 and s['food']>=2*len(s['people']):
+@@ -554,12 +569,14 @@
+         if eligible:
+             q=max(eligible,key=lambda p:(p.get('idle50',0),p['energy']))
+             q.update(order=role,order_source52='Шаг плана')
+-def finish59(result):
++def record_step59(result):
+     step=s['queue59'].pop(0)
+     s['last59']=step+' · '+result
+     note('План Нова · '+s['last59'])
+-    direct59(s['director'])
+     audit_exchange(dict(event='step59',id=s['director']['id']),dict(step=step,result=result),0,None)
++def finish59(result):
++    record_step59(result)
++    direct59(s['director'])
+ def progress59(p,a,result,before):
+     if a=='wait':
+         result='Простой · '+(p.get('blocked51') or 'нет доступной работы')
+@@ -567,7 +584,7 @@
+         p['feedback59']=result[:72]
+     t=task59()
+     if not t:return
+-    ok={'Добыть руду':s['ore']>=2,'Выплавить железо':a=='smelt','Построить школу':s['school'],'Привезти брёвна':a=='deliver','Распилить брёвна':a=='saw','Строить':a=='build','Доставить еду':s['food']>before['food'],'Получить материал':qty58(s['focus58'])>0 if s['focus58'] in sites58() or s['focus58'] in REC58 else False}
++    ok={'Добыть руду':s['ore']>=2,'Выплавить железо':a=='smelt','Построить школу':s['school'],'Привезти брёвна':a=='deliver','Распилить брёвна':a=='saw','Строить':a=='build','Доставить еду':a in ('supply','unload58') and s['food']>before['food'],'Получить материал':qty58(s['focus58'])>0 if s['focus58'] in sites58() or s['focus58'] in REC58 else False}
+     if ok.get(t):finish59(p['name']+' · '+result)
+     elif t=='Добыть руду' and not s['regions']['mountain']['remaining'] and not s['expedition']:
+         finish59('Жила исчерпана · нужна разведка')
+@@ -1196,21 +1213,47 @@
+ 
+ def home(p): return 'home'+str(p['home']) if p.get('home') is not None else 'market'
+ 
++def housing_plan61(extra=2):
++    # Initial house is already an engine project, not a new decision.
++    if not s['done'] or s['expand'] or not need_housing(extra): return None
++    if s['houses']<4 and not any(p.get('home') is None for p in s['people']):
++        return ('house',None)
++    floors=[i for i,level in enumerate(s['house_levels']) if level==1]
++    if floors:
++        h=max(floors,key=lambda i:sum(p.get('home')==i for p in s['people']))
++        return ('floor',h)
++    return ('house',None) if s['houses']<4 else None
++
++def housing_requirements61(proposal=None):
++    active=s['community_build'] or {}
++    floor=(proposal and proposal[0]=='floor') or (not proposal and active.get('kind')=='floor')
++    required={'Доски':max(0,active['cost']-active['progress']) if floor and active.get('kind')=='floor' else 8 if floor else 12-s['progress']}
++    if not floor and not s['frame58']:
++        if not qty58('Топор'): required['Топор']=1
++        required.update(recipe58('Каркас'))
++    missing=[f'{k} ×{n-qty58(k)}' for k,n in required.items() if n>qty58(k)]
++    return 'нужны '+', '.join(missing) if missing else 'материалы на складе'
++
++def start_housing61(proposal,source):
++    kind,idx=proposal
++    if kind=='floor':
++        s['community_build']=dict(kind='floor',home=idx,cost=8,progress=0)
++        note(source+' · второй этаж дома № '+str(idx+1))
++    else:
++        s['expand']=True
++        note(source+' · новый дом для семей')
++
+ def community_plan():
++    # A live decision, even with an empty queue, owns new housing starts.
++    if director_live() and task59()==HOUSE_STEP61:
++        direct59(s['director'])
+     if not s['done'] or s['expand'] or s['community_build']: return
+     if (task59()=='Построить школу' or (director_live() and s['director']['focus']=='Обучение' and any(7<=q['age']<16 for q in s['people']))) and not s['school'] and s['food']>=len(s['people'])*2 and not need_housing():
+         s['community_build']=dict(kind='school',cost=8,progress=0); note('Gemma · строим школу'); return
+-    candidate=s.get('candidate')
+-    if need_housing(3 if candidate else 2):
+-        if s['houses']<4 and not any(p.get('home') is None for p in s['people']):
+-            s['expand']=True; note('Управляющий · новый дом для семей')
+-        elif any(x==1 for x in s['house_levels']):
+-            h=max((i for i,l in enumerate(s['house_levels']) if l==1),key=lambda i:sum(p.get('home')==i for p in s['people']))
+-            s['community_build']=dict(kind='floor',home=h,cost=8,progress=0)
+-            note('Проект · второй этаж дома № '+str(h+1))
+-        elif s['houses']<4:
+-            s['expand']=True; note('Управляющий · новый дом для семей')
+-    elif not s['school'] and sum(7<=p['age']<16 for p in s['people'])>=2 and s['food']>=len(s['people'])*2:
++    proposal=housing_plan61(3 if s.get('candidate') else 2)
++    if proposal:
++        if not director_live(): start_housing61(proposal,'Управляющий')
++    elif not need_housing(3 if s.get('candidate') else 2) and not s['school'] and sum(7<=p['age']<16 for p in s['people'])>=2 and s['food']>=len(s['people'])*2:
+         s['community_build']=dict(kind='school',cost=8,progress=0)
+         note('Проект · школа для детей')
+ 
+@@ -1383,7 +1426,6 @@
+         if s['threat'] and s['watch']<=s['clock_hours'] and (s['fence']<16 or s['damage'] or not s['gate_closed']): add('guard','Охранять поселение','site')
+         if s['threat'] and s['fire']<=s['clock_hours'] and s['wood'] and s['fence']<16: add('fire','Разжечь костёр','site')
+         if s['gate'] and s['gate_closed']!=night(): return [('gate','Управлять воротами','site')]
+-        if not s['expand'] and not s['community_build'] and need_housing() and s['houses']<4: add('expand','Предложить новый дом','site')
+     for role in ROLES[:4]:
+         if role!=r and not any(q['role']==role for q in adults()) and (sum(q['role']==r for q in adults())>1 or (r=='ученик')): add('role:'+role,'Освоить профессию '+role)
+     if p.get('specialty')=='учитель' and any(7<=q['age']<16 and q['skill'].get('грамотность',0)<100 and q.get('last_taught_day')!=s['day'] for q in s['people']): add('teach','Урок грамоты','school' if s['school'] else h)
+@@ -1752,8 +1794,6 @@
+             project_worker(q,k); s['tech_last_rule_day']=s['day']; note('Правила · проект '+TECH[k][0])
+     crisis=survival_priority()
+     if s['turn']%16==0:
+-        if crisis and survival_order()=='housing' and s['done'] and s['houses']<4 and not s['community_build'] and need_housing():
+-            if not s['expand']: s['expand']=True; note('Управляющий · жильё для семей')
+         if crisis and survival_order()=='security' and s['done']: s['defense']=True
+         aa=adults()
+         for p in aa:
+@@ -2313,6 +2353,9 @@
+         объекты=s['sites50'],стройка=(s['community_build'] or {}).get('kind'),резервы=reserve50(),эпоха=epoch52()['name'],
+         открыто=[v[0] for k,v in TECH.items() if tech_active(k)],находки=list(s['known58'])[-6:],последняя_идея=s.get('idea_status59','')[:60],семья=families59()[0][:85],не_хватает=shortages50(),на_складе={k:v for k,v in s['stock58'].items() if v},итог=s.get('last59',''),задачи=s['queue59'],
+         жители=[p['name']+' '+p['role']+' '+p.get('feedback59',p.get('action',''))[:35] for p in team])
++    proposal=housing_plan61()
++    if proposal:
++        state['новое_жильё']=housing_requirements61(proposal)
+     context=json.dumps(state,ensure_ascii=False,separators=(',',':'))
+     history=s['reviews'][:1]
+     renew=[h for h in HORIZONS if s['goals49'].get(h,{}).get('due',-1)<=s['day']]
+@@ -2461,7 +2504,6 @@
+     focus=FOCUS[goal]
+     s['survival_plan']=dict(action=focus,day=s['day'],source='Gemma',decision=reason)
+     if focus=='security' and s['done']: s['defense']=True
+-    if focus=='housing' and s['done'] and not s['community_build'] and s['houses']<4 and need_housing(3): s['expand']=True
+     for p,task in assignments:
+         p.update(order=task,order_source52=('Gemma' if job.get('direct57')==p['id'] else 'По плану') if model_orders52.get(p['id'])==task else 'Правила',round=plan['id'],hits=0,stamp=list(signature(p)),outcome='Ожидает дела')
+         if task.startswith('учусь: '):
