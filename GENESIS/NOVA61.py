@@ -3558,6 +3558,26 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #edit .skillRank61{flex:none;border:1px solid #566d58;background:#243d31;color:#ecdaa9;border-radius:8px;padding:1px 6px;font-size:11px;line-height:1.3}
 #edit .skillPoints61{flex:none;color:#d3e6d5;font-variant-numeric:tabular-nums}
 #edit #residentSkillRanks61{font-size:12px;color:#b8cbbc;margin:8px 0;overflow-wrap:anywhere}
+</style><style>
+#pane-ai .waHead61{padding:5px 2px 3px}
+#pane-ai .aiHead61,#pane-ai .aiSummary61{display:flex;align-items:center;gap:7px}
+#pane-ai .aiIcon61{width:18px;flex:none;color:#d8b77d;text-align:center;font-size:14px;font-weight:700}
+#pane-ai .aiSummary61{font-size:12px;color:#ead09c;margin:7px 0 0}
+#pane-ai #master .aiHeadline61{margin-left:25px;font-size:14px;color:#e9f3e8}
+#pane-ai #gemmastatus{margin:3px 0 0 25px}
+#pane-ai #aiClock61:not([hidden]){display:block;margin-left:25px;color:#e7c283}
+#pane-ai #aiConnectionJump61{margin:7px 0 0;width:100%;min-height:40px}
+#pane-ai #aiConnectionJump61[hidden]{display:none}
+#pane-ai #master .waResult61{margin:4px 0 2px}
+#pane-ai details summary::after{content:'';width:6px;height:6px;flex:none;margin:0 4px;border:solid #e3c992;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#pane-ai details[open]>summary::after{transform:rotate(225deg)}
+</style><style>
+#pane-work .worksIcon62{width:21px;height:21px;vertical-align:-5px;margin-right:5px;display:inline-block;flex:0 0 21px}
+#pane-work .worksGlyph62{display:inline-block;vertical-align:middle;margin-right:2px}
+#pane-work .worksGlyph62 .worksIcon62{margin-right:3px}
+#pane-work .worksArtTitle62{min-width:0;overflow-wrap:anywhere}
+#pane-work .worksStock62{margin:4px 0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#pane-work .workHypotheses62{color:#c5bd9b;margin:5px 0 2px}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3584,30 +3604,35 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 </div><div class="pane workai61" id="pane-work" hidden>
 <div class="waHead61"><small>ПОСЕЛЕНИЕ</small><h2>Работы сейчас</h2></div>
 <div id="work"></div>
-<details class="waFold61"><summary><span><i aria-hidden="true">⌑</i> Строительство</span><small id="buildMeta61"></small></summary><div id="buildDetails61"></div><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p></details></details>
-<details class="waFold61"><summary><span><i aria-hidden="true">⚒</i> Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
-<details class="waFold61" id="allStores61"><summary><span><i aria-hidden="true">▤</i> Склад и ресурсы</span></summary><div id="db58"></div></details>
-<details class="waFold61"><summary><span><i aria-hidden="true">✧</i> Открытия</span><small id="discoverMeta61"></small></summary><div id="discover61"></div><p id="ideas58"></p></details>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="house" aria-hidden="true"></span>Строительство</span><small id="buildMeta61"></small></summary><div id="buildDetails61"></div><details><summary>Как строится дом</summary><p>2 камня и бревно → топор. Для каркаса нужны топор и 6 брёвен. Со второго дома добавьте связующее. Затем доставьте 12 досок.</p></details></details>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="workshop" aria-hidden="true"></span>Ремёсла</span><small id="craftMeta61"></small></summary><section class="craft58"><b id="chain58"></b><div id="craftJobs61"></div><details><summary>Откуда берутся материалы</summary><p>Камень → нож → 2 смолы → клей. Для пресса нужны 2 бревна, 4 доски и клей. Для рыбалки нужна удочка из бревна. Инструменты общие.</p></details></section></details>
+<details class="waFold61" id="allStores61"><summary><span><span class="worksGlyph62" data-works62="store" aria-hidden="true"></span>Склад и ресурсы</span></summary><div id="db58"></div></details>
+<details class="waFold61"><summary><span><span class="worksGlyph62" data-works62="discovery" aria-hidden="true"></span>Открытия</span><small id="discoverMeta61"></small></summary><div id="discover61"></div><p id="ideas58" class="workHypotheses62"></p></details>
 <details class="waFold61"><summary><span>Поручения жителям</span></summary><div id="supply61"></div></details>
 <details class="waFold61"><summary><span>Общество и обучение</span></summary><div id="society"></div></details></div>
 <div class="pane workai61" id="pane-ai" hidden>
-<div class="waHead61"><small>ВНУТРЕННИЙ ГОЛОС</small><h2>Gemma</h2></div>
-<section class="waCard61" id="aiNow61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="aiClock61" hidden></small><div id="master" aria-label="Решение Gemma"></div></section>
+<div class="waHead61"><h2>Нова</h2></div>
+<section class="waCard61" id="aiNow61"><div class="aiHead61"><span class="aiIcon61" aria-hidden="true">◉</span><b id="aiActivity61">Проверяем связь</b></div><p id="gemmastatus" role="status">Пока нет статуса модели.</p><small id="aiClock61" hidden></small><div id="master" aria-label="Решение Новы"></div><button id="aiConnectionJump61" type="button" hidden>Проверка и подключение</button></section>
 <details class="waFold61" id="aiDiagnostics61"><summary><span>Подробности и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
-<details id="planDetails61" hidden><summary>Подробности плана</summary><div id="planDetailsBody61"></div></details>
-<details class="waFold61"><summary><span>Поручения и действия жителей</span></summary><p id="cycleinfo"></p><div id="roster"></div></details>
+<details id="aiConnection61"><summary>Проверка и подключение</summary>
+<p class="waMeta61">Если Нова не отвечает, проверь, запущена ли локальная Gemma в Termux. Проверка генерации просит короткий ответ и не меняет план поселения.</p>
+<p id="cdiag"></p><small id="sync53"></small><small id="probe61"></small><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
+<div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
+</details>
+<details id="planDetails61"><summary>План и поручения жителям</summary><div id="planDetailsBody61"></div><p id="cycleinfo"></p><div id="roster"></div></details>
+<details><summary>Цели и стратегия</summary>
 <details class="waFold61"><summary><span>Дела поселения</span></summary><div id="goalcard"><p id="goal"></p><p id="civic"></p></div></details>
 <details class="waFold61"><summary><span>Цели и дневник правителя</span></summary><div id="diary49"></div></details>
 <details class="waFold61"><summary><span>Дерево технологий</span></summary><div id="technologies"></div></details>
 <details class="waFold61"><summary><span>История проектов и решений</span></summary><div id="architect"></div></details>
-<h3 class="aiTools61">Диагностика</h3>
-<p id="cdiag"></p><small id="sync53"></small><small id="probe61"></small><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
-<div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
-<details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
-<p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал Gemma</a> · <a href="/report" target="_blank">Отчёт</a>
 <details><summary>Стратегия развития</summary><label for="archprofile">Общая стратегия поселения</label><textarea id="archprofile" maxlength="500"></textarea><button id="archsave">Сохранить стратегию</button></details>
+</details>
+<details id="aiExports61"><summary>Тесты и журналы</summary>
+<details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
+<p id="aistats"></p><a href="/ai-audit" download="NOVA_LOG60.txt">Скачать журнал ответов Gemma</a> · <a href="/report" target="_blank">Отчёт</a>
 <details><summary>Архив молитв до v0.47</summary><div id="prayerlog"></div></details>
 <details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
+</details>
 </details></div>
 <div class="pane" id="pane-mind" hidden>
 <h2 class="j61-title">Журнал поселения</h2>
@@ -4501,54 +4526,156 @@ function roleLabel61(p){
 function workLine61(title,detail){
  const row=el('div','','waLine61');row.append(el('b',title));if(detail)row.append(el('p',detail));return row;
 }
+function aiEffectText61(name,delta){
+ const n=new Intl.NumberFormat('ru',{maximumFractionDigits:8}).format(Math.abs(delta));
+ if(delta<0)return name+': уменьшение на '+n;
+ const exact={'еда доставлена':'Доставлено еды','доски':'Прибавилось досок на складе','брёвна':'Прибавилось брёвен на складе',
+  'ремонт':'Устранено повреждений ограды','дома':'Построено домов','открытия':'Завершено разработок','деревья':'Посажено деревьев',
+  'уложено досок':'Досок ушло на работы','этапы проекта':'Выполнено этапов','постройки':'Завершено построек',
+  'железо':'Получено железа','здоровье':'Восстановлено здоровья','руда':'Получено руды','знания':'Получено знаний',
+  'навыки взрослых':'Прирост навыков взрослых','навыки детей':'Прирост навыков детей'};
+ return exact[name]?exact[name]+': '+n:name+': прибавилось '+n;
+}
+function aiHeading61(text,icon){
+ const row=el('h3','','aiSummary61'),symbol=el('span',icon,'aiIcon61');
+ symbol.setAttribute('aria-hidden','true');row.append(symbol,el('span',text));return row;
+}
+$('aiConnectionJump61').onclick=()=>{
+ const outer=$('aiDiagnostics61'),inner=$('aiConnection61');
+ outer.open=true;inner.open=true;inner.querySelector('summary').focus();inner.scrollIntoView({block:'nearest'});
+};
 function renderAIPanel61(s){
  const g=s.gemma,plan=s.director;
- const modes={thinking:'Gemma думает',testing:'Проверка в отдельном мире',disabled:'Gemma выключена',offline:'Gemma недоступна',retry:'Ожидание следующей попытки',checking:'Проверка связи',ready:g.generated&&!g.generation_error?'Связь и генерация подтверждены':'Сервер отвечает'};
- $('aiActivity61').textContent=modes[g.status]||'Статус Gemma';
- const stages={'Выбор стратегии':'выбирает план','Уточнение изобретения':'проверяет идею','Личное наставление':'готовит наставление','Восстановление связи':'восстанавливает связь'};
- const statusText=g.status==='thinking'?(stages[s.council_status]?'Занимается: '+stages[s.council_status]:'Готовит ответ.'):
-  !g.enabled?'Жители действуют по правилам.':
-  (g.generation_error||g.status==='offline'||g.status==='retry')?'Мешает: '+g.message:g.message;
- const clock=$('aiClock61');clock.hidden=!s.waiting_clock53;clock.textContent=s.waiting_clock53?'Мир ждёт ответа Gemma.':'';
- $('probe61').textContent=g.probe||'';
- if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
- const box=$('master'), detail=$('planDetailsBody61');
- $('planDetails61').hidden=!plan;detail.replaceChildren();
- box.replaceChildren();
- if(plan){
-  box.append(el('small',s.live?'ПРИНЯТЫЙ ПЛАН':'ПОСЛЕДНИЙ ПЛАН · НЕ АКТИВЕН','waMeta61'),el('p','№'+plan.id+' · '+plan.focus));
-  const summary=Object.entries(plan.effects||{}).filter(([,v])=>v!==0).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(', ');
-  box.append(el('p',summary?'Получилось: '+summary:'Подтверждённых изменений пока нет','waResult61'));
-  if(plan.proposed&&plan.proposed!==plan.focus)detail.append(el('p','Изначально Gemma предложила: '+plan.proposed));
-  if(plan.reason)box.append(el('p','Причина плана · '+plan.reason));
-  if(s.live&&s.queue59.length){box.append(el('p','Дальше · '+s.queue59[0]));if(s.queue59.length>1)detail.append(el('p','Очередь · '+s.queue59.join(' → ')));}
-  if(plan.guide)detail.append(el('p','Наставление · '+plan.guide));
-  for(const value of [plan.project,plan.site?'Стройка · '+plan.site:'',plan.vision?'Курс · '+plan.vision:'',plan.check?'Проверка · '+plan.check:'',plan.arrival,s.score50,s.sites_text50,plan.fixes?.length?'Поправки правил · '+plan.fixes.join(' / '):'',s.reviews[0]?'Предыдущий план · '+s.reviews[0]:''])if(value)detail.append(el('p',value));
- }else{
-  box.append(el('b','Принятого плана пока нет'),el('p','До первого принятого ответа поселение действует по правилам.'));
+ const modes={thinking:'Модель готовит ответ',testing:'Идёт проверка на копии',disabled:'Модель выключена',
+  offline:'Модель не на связи',retry:'Ждём новой попытки',loading:'Модель загружается или занята',checking:'Проверяем связь',ready:'Модель на связи'};
+ $('aiActivity61').textContent=modes[g.status]||'Связь ещё не проверена';
+ let statusText='';
+ if(g.status==='ready'){
+  statusText=g.generation_error?'Последний ответ не получен.':g.generated?'Модель уже ответила.':plan?'В этом запуске ответа ещё не было.':'Ждём первый ответ';
  }
- $('cycleinfo').textContent=(s.live?'План действует':'Действуют правила')+' · '+s.council_status;
+ if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
+ $('gemmastatus').hidden=!statusText;
+ const clock=$('aiClock61');clock.hidden=!s.waiting_clock53;clock.textContent=s.waiting_clock53?'Часы ждут ответа модели.':'';
+ const probe=[g.message,g.probe].filter(Boolean);$('probe61').textContent=[...new Set(probe)].join(' · ');
+ $('aiConnectionJump61').hidden=!(['offline','retry','loading'].includes(g.status)||(g.status==='ready'&&g.generation_error));
+ const stages={'Выбор стратегии':'Выбирает план','Уточнение изобретения':'Уточняет идею','Личное наставление':'Готовит совет жителю','Восстановление связи':'Проверяет связь'};
+ const box=$('master'), detail=$('planDetailsBody61');detail.replaceChildren();box.replaceChildren();
+ const activePlan=!!plan&&s.live;
+ const current=g.status==='thinking'&&stages[s.council_status]?stages[s.council_status]:activePlan?'Ответ принят · '+plan.focus:'Поселение действует по правилам';
+ box.append(aiHeading61('Что Нова делает','◎'),el('p',current,'aiHeadline61'));
+ if(activePlan&&s.queue59.length)box.append(el('p','Дальше: '+s.queue59[0],'aiHeadline61'));
+ box.append(aiHeading61('Что получилось','✓'));
+ const effects=Object.entries(plan?.effects||{}).filter(([,v])=>Number.isFinite(v)&&v!==0).map(([name,v])=>aiEffectText61(name,v));
+ const result=effects.length?(activePlan?'По принятому плану: ':'По прошлому плану: ')+effects.slice(0,2).join(' · ')+(effects.length>2?' · ещё '+(effects.length-2)+' в подробностях':''):
+  plan?'По плану пока нет подтверждённых изменений.':'Принятого плана пока нет.';
+ box.append(el('p',result,'waResult61'));
+ if(plan){
+  const headline=activePlan?'Текущий принятый план':'ПРОШЛЫЙ ПЛАН · НЕ АКТИВЕН';
+  detail.append(el('b',headline+' · №'+plan.id+' · '+plan.focus));
+  if(effects.length)detail.append(el('p','Изменения по этому плану: '+effects.join(' · ')));
+  if(plan.proposed&&plan.proposed!==plan.focus)detail.append(el('p','Изначально Gemma предложила: '+plan.proposed));
+  if(plan.reason)detail.append(el('p','Причина плана: '+plan.reason));
+  if(s.live&&s.queue59.length)detail.append(el('p','Очередь: '+s.queue59.join(' → ')));
+  if(plan.guide)detail.append(el('p','Наставление: '+plan.guide));
+  for(const value of [plan.project,plan.site?'Стройка · '+plan.site:'',plan.vision?'Курс · '+plan.vision:'',plan.check?'Проверка · '+plan.check:'',plan.arrival,s.score50,s.sites_text50,plan.fixes?.length?'Поправки правил · '+plan.fixes.join(' / '):'',s.reviews[0]?'Предыдущий план · '+s.reviews[0]:''])if(value)detail.append(el('p',value));
+ }
+ $('cycleinfo').textContent=(activePlan?'План действует':'Действуют правила')+' · '+s.council_status;
  $('roster').replaceChildren(...s.people.map(p=>workLine61(p.name+' · '+roleLabel61(p),(p.current_order?'Поручение: '+p.current_order+' · ':'')+(p.outcome||p.action||''))));
 }
 function stockInTransit61(s,title){
  return s.people.reduce((sum,p)=>sum+(p.pack58?.title===title?p.pack58.units:0),0);
 }
+// Static in-app art. Data only selects an existing picture; never becomes SVG markup.
+const worksArt62={
+ house:'<path fill="#9a704a" d="M4 11l8-7 8 7v9H4z"/><path fill="#bd8556" d="M2 12l10-9 10 9"/><path fill="#3a5143" d="M10 14h4v6h-4z"/>',
+ fence:'<path fill="#ac8151" d="M4 19V6l2-3 2 3v13zm12 0V6l2-3 2 3v13z"/><path d="M8 9h8m-8 6h8"/>',
+ gate:'<path fill="#9b724a" d="M3 20V5h3v15m12 0V5h3v15"/><path d="M6 9h12v10H6zM7 10l10 8m0-8l-10 8"/>',
+ frame:'<path d="M4 20V10l8-6 8 6v10M4 10h16M4 19h16m-15-1l6-7m8 7l-6-7"/>',
+ workshop:'<path fill="#ae8152" d="M3 13h18v4H3z"/><path d="M6 17v4m12-4v4M8 13V8l4-4h5v9m-7-3h5"/>',
+ store:'<path fill="#96774f" d="M4 6h16v14H4z"/><path d="M4 11h16m-13 2l10 5m0-5l-10 5m-4-9h12"/>',
+ discovery:'<path fill="#b29a65" d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/><path stroke="#8ba990" d="M19 4v4m-2-2h4"/>',
+ logs:'<path fill="#805e41" d="M4 15l9-5 6 4-9 6zM4 9l9-5 6 4-9 6z"/><ellipse fill="#c8a470" cx="6.5" cy="11" rx="3" ry="3"/><ellipse fill="#c8a470" cx="6.5" cy="17" rx="3" ry="3"/><path stroke="#866843" d="M6 10h1v2M6 16h1v2"/>',
+ boards:'<path fill="#c39a65" d="M3 15l13-8 5 3-13 8zm0-5l13-8 5 3-13 8zm0 8l2-1 3 2 11-7 2 1-13 8z"/>',
+ food:'<path fill="#ad8855" d="M4 12h16l-2 7H6z"/><path stroke="#a1b98a" d="M12 12V4m0 2L8 5m4 4l4-3m-4 4l-4-2"/>',
+ berries:'<path fill="#7ea575" stroke="#9bb587" d="M11 8Q8 2 4 6q3 4 7 2zm1 0q2-6 7-4-2 4-7 4z"/><path fill="none" stroke="#9bb587" d="M12 6v5"/><circle fill="#b9646d" stroke="#59333e" cx="9" cy="13" r="3.5"/><circle fill="#9b4e5d" stroke="#59333e" cx="16" cy="13" r="3.5"/><circle fill="#c87578" stroke="#59333e" cx="12.5" cy="18" r="3.5"/>',
+ mushrooms:'<path fill="#e1c6a1" d="M9 10h5l1 9H8z"/><path fill="#b4815d" d="M3 12q0-8 8-8t9 8q-7 3-17 0z"/><path fill="#e2b980" d="M16 15q2-5 6-1v3h-6z"/><path d="M19 17v3"/>',
+ fish:'<path fill="#8caeb2" d="M3 12l5-5q7-2 11 5-4 7-11 5zM3 12l-1-5v10z"/><circle fill="#2c413e" stroke="none" cx="15" cy="11" r="1.2"/>',
+ herbs:'<path stroke="#a9c393" fill="#799e74" d="M11 19v-7q-7 1-8-7 7 0 8 6 2-7 9-7-1 9-9 9m0 2q6-4 7 0-3 4-7 2"/>',
+ stone:'<path fill="#8e9b93" d="M3 16l4-8 6-3 7 6 1 7H4z"/><path stroke="#b1b9a7" d="M7 8l4 5 6-3m-6 3-2 5"/>',
+ ore:'<path fill="#777e72" d="M3 17l4-9 6-3 7 6 1 7H4z"/><path fill="#b48b63" d="M7 12l4-3 3 3-2 4-4-1m7-4l3 2-2 3-2-2"/>',
+ iron:'<path fill="#929f9e" d="M4 15l4-6 8-2 4 4-3 6-10 2z"/><path stroke="#c5ccba" d="M4 15l9-3 7-1m-7 1-2 5"/>',
+ book:'<path fill="#927756" d="M3 5q6-2 9 2 3-4 9-2v13q-6-1-9 2-3-3-9-2z"/><path d="M12 7v13M6 9l3 1m6 0l3-1m-12 4l3 1m6 0l3-1"/>',
+ resin:'<path fill="#c6a055" d="M12 4q6 7 6 11a6 6 0 0 1-12 0q0-4 6-11z"/><path stroke="#f4d5a1" d="M10 12q-2 4 0 5"/>',
+ glue:'<path fill="#9c855f" d="M8 7h8v4l2 3v6H6v-6l2-3z"/><path fill="#cbb17b" d="M8 4h8v3H8zm1 11h6v3H9z"/>',
+ axe:'<path stroke="#ba8b58" stroke-width="3" d="M6 20L16 5"/><path fill="#9fa9a3" d="M12 7l3-4 6 4-3 5z"/>',
+ knife:'<path fill="#c4cbb4" d="M10 14L20 4q2 6-6 12z"/><path stroke="#a27850" stroke-width="3" d="M4 20l7-7"/>',
+ rod:'<path stroke="#bb9d61" d="M4 20L16 4h4v10q0 4-3 4-2 0-2-2"/><path stroke="#9bb1ad" d="M17 10v3"/>',
+ press:'<path d="M5 20V5h14v15M5 18h14m-7-15v13m-3-7h6"/><path fill="#9b8157" d="M8 14h8v3H8z"/>',
+ saw:'<path fill="#9daea8" d="M8 11l12-6 1 3-2 2v2l-2 1v2l-3 1-5-1z"/><path fill="#8d6744" d="M3 14l4-5 3 4-3 5z"/>',
+ cart:'<path fill="#9e7650" d="M4 6h16l-3 9H7z"/><path d="M4 6L2 3"/><circle fill="#5c6550" cx="8" cy="18" r="2"/><circle fill="#5c6550" cx="16" cy="18" r="2"/>',
+ wheel:'<circle fill="#796445" cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M7 7l10 10M17 7L7 17"/><circle fill="#bc9c62" cx="12" cy="12" r="2"/>',
+ lantern:'<path fill="#a58753" d="M8 6h8l3 13H5zM9 5q3-5 6 0"/><path fill="#e8bd68" d="M9 10h6l2 6H7z"/>',
+ field:'<path stroke="#acb784" d="M6 19l2-14m4 14V4m4 15 2-13M3 20h18"/><path stroke="#cfb577" d="M5 7l3 2 3-4m-1 5l2 2 3-4m-1 4l3 2 3-4"/>',
+ water:'<path fill="#7ea3a7" d="M12 4q7 7 7 11a7 7 0 0 1-14 0q0-4 7-11z"/><path d="M8 15q1 3 4 3"/>',
+ health:'<path fill="#9d7553" d="M4 8h16v12H4zM8 8V5h8v3"/><path stroke="#e4c998" d="M12 11v6m-3-3h6"/>',
+ mountain:'<path fill="#839286" d="M3 19L10 6l4 6 3-4 5 11z"/><path stroke="#d0d3ba" d="M8 10l2 2 2-2"/>',
+ grove:'<path fill="#7e9d77" d="M3 16l4-8 4 8zm8 0l5-11 5 11z"/><path d="M7 16v4m9-4v4"/>',
+ ruins:'<path fill="#97947d" d="M4 20V8h4v12m8 0V6h4v14M3 8l5-3 7 1 3-3 3 3"/>'
+};
+const worksItems62={
+ 'Брёвна':['logs','Материал'],'Доски':['boards','Материал'],'Еда':['food','Запасы'],
+ 'Руда':['ore','Материал'],'Железо':['iron','Материал'],'Знания':['book','Знание'],
+ 'Рыба':['fish','Пища'],'Грибы':['mushrooms','Пища'],'Ягоды':['berries','Пища'],
+ 'Травы':['herbs','Добыча'],'Камень':['stone','Материал'],'Смола':['resin','Материал'],
+ 'Нож':['knife','Инструмент'],'Удочка':['rod','Инструмент'],'Топор':['axe','Инструмент'],
+ 'Клей':['glue','Материал'],'Пресс':['press','Инструмент'],'Каркас':['frame','Стройка']
+};
+const worksTech62={seed:'field',irrigation:'water',store:'store',saw:'saw',cart:'cart',axe:'axe',mine:'mountain',
+ water:'water',sanitation:'water',clinic:'health',books:'book',watch:'fence',reinforce:'fence',
+ wheel_mill52:'wheel',records52:'book',lamps52:'lantern',rune52:'lantern'};
+const worksSite62={floor:'house',school:'book',storehouse:'store',yard:'frame',river:'water',mountain:'mountain',ruins:'ruins',wild:'grove'};
+function worksSvg62(request){
+ const id=Object.hasOwn(worksArt62,request)?request:'discovery';
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [key,val] of Object.entries({viewBox:'0 0 24 24',class:'worksIcon62','aria-hidden':'true',focusable:'false','data-work-art':id,'stroke':'#dec28a','stroke-width':'1.35','stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))svg.setAttribute(key,val);
+ svg.innerHTML=worksArt62[id];
+ return svg;
+}
+function worksDecor62(row,id){
+ const title=row.querySelector('b');
+ if(title){title.prepend(worksSvg62(id));title.classList.add('worksArtTitle62')}
+ return row;
+}
+function worksStock62(text){
+ const item=text.split(' ×',1)[0], p=el('p',text,'worksStock62');
+ if(Object.hasOwn(worksItems62,item))p.prepend(worksSvg62(worksItems62[item][0]));
+ return p;
+}
+function worksDiscovery62(s,name,v){
+ const item=Object.hasOwn(worksItems62,name)?worksItems62[name]:null;
+ const food=['Ягоды','Грибы','Рыба'].includes(name);
+ const amount=s.stock58?.[name];
+ const result=Number.isFinite(amount)?'на складе '+amount+(food?' (в запасе еды)':''):food?'входит в запас еды':'';
+ return worksDecor62(workLine61(name,[item?.[1]||'Открытие',result,v.name,'День '+v.day].filter(Boolean).join(' · ')),item?.[0]||'discovery');
+}
+for(const mark of document.querySelectorAll('#pane-work [data-works62]'))mark.replaceChildren(worksSvg62(mark.dataset.works62));
+
 function renderWorks61(s,site,siteName){
  const construction=[],crafts=[],exploration=[];
  const onRoad=stockInTransit61(s,'Доски');
  const boardsStatus='Доски: '+s.boards+' на складе · '+onRoad+' в пути';
  const homesWait=s.done&&s.defense&&s.damage?'Ремонт ограды получает доски первым. ':'';
- if(s.damage)construction.push(workLine61('Ремонт ограды · повреждений '+s.damage,boardsStatus));
- if(!s.done||s.expand)construction.push(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Уложено в дом · каркас готов':'Каркас ещё не готов',homesWait+(s.frame58?boardsStatus:s.brief58)));
- if(site)construction.push(job(siteName,site.progress,site.cost,site.kind==='floor'?'Уложено во второй этаж':'Уложено в постройку',homesWait+boardsStatus));
- if(s.done&&s.defense&&s.fence<16)construction.push(job('Ограда',s.fence,16,'Строительство',boardsStatus));
- if(s.done&&s.defense&&!s.gate&&s.fence===16)construction.push(job('Ворота',s.gate58||0,4,'Строительство',boardsStatus));
+ if(s.damage)construction.push(worksDecor62(workLine61('Ремонт ограды · повреждений '+s.damage,boardsStatus),'fence'));
+ if(!s.done||s.expand)construction.push(worksDecor62(job('Дом № '+(s.houses+1),s.progress,12,s.frame58?'Уложено в дом · каркас готов':'Каркас ещё не готов',homesWait+(s.frame58?boardsStatus:s.brief58)),'house'));
+ if(site)construction.push(worksDecor62(job(siteName,site.progress,site.cost,site.kind==='floor'?'Уложено во второй этаж':'Уложено в постройку',homesWait+boardsStatus),worksSite62[site.kind]||'house'));
+ if(s.done&&s.defense&&s.fence<16)construction.push(worksDecor62(job('Ограда',s.fence,16,'Строительство',boardsStatus),'fence'));
+ if(s.done&&s.defense&&!s.gate&&s.fence===16)construction.push(worksDecor62(job('Ворота',s.gate58||0,4,'Строительство',boardsStatus),'gate'));
  for(const project of s.projects.filter(p=>!p.done&&!p.archived)){
    const stop=s.survival_active&&['пополнить запасы еды','забота о здоровье','расширить жильё','ремонт и защита'].includes(s.survival_goal);
    const missing=Math.max(0,project.cost-(s[project.material]||0));
-   crafts.push(job(project.item,project.progress||0,3,s.people.find(p=>p.id===project.id)?.name||'Нет исполнителя',stop?'Пауза: выживание':project.progress?'В работе':missing?'Не хватает: '+(material61[project.material]||project.material)+' ×'+missing:'Материалы доступны'));
+   crafts.push(worksDecor62(job(project.item,project.progress||0,3,s.people.find(p=>p.id===project.id)?.name||'Нет исполнителя',stop?'Пауза: выживание':project.progress?'В работе':missing?'Не хватает: '+(material61[project.material]||project.material)+' ×'+missing:'Материалы доступны'),worksTech62[project.tech_id]||'workshop'));
  }
- if(s.expedition)exploration.push(workLine61('Экспедиция · '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]||s.expedition.region),(s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя')+' · '+(s.expedition.stage==='back'?'Возвращается':'Исследует')));
+ if(s.expedition)exploration.push(worksDecor62(workLine61('Экспедиция · '+({river:'Река',mountain:'Горы',ruins:'Руины',wild:'Дикий лес'}[s.expedition.region]||s.expedition.region),(s.people.find(p=>p.id===s.expedition.id)?.name||'Нет исполнителя')+' · '+(s.expedition.stage==='back'?'Возвращается':'Исследует')),worksSite62[s.expedition.region]||'discovery'));
  const active=[...construction,...crafts,...exploration];
  const head=el('section','','waCard61');
  if(s.live&&s.queue59.length)head.append(el('b','Шаг плана · '+s.queue59[0]));
@@ -4564,9 +4691,9 @@ function renderWorks61(s,site,siteName){
  const found=Object.entries(s.known58).filter(([,v])=>v&&Number.isFinite(v.day)).sort((a,b)=>b[1].day-a[1].day);
  const today=found.filter(([,v])=>v.day===s.day+1).length;
  $('discoverMeta61').replaceChildren(today?el('span','Сегодня: '+today,'waNew61'):el('span',found.length?String(found.length):''));
- $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),el('p','Лес · деревьев на корню: '+s.trees+' (не склад)','waMeta61'),...found.slice(0,8).map(([name,v])=>workLine61(name,(v.name?v.name+' · ':'')+'День '+v.day)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
+ $('discover61').replaceChildren(...exploration.map(n=>n.cloneNode(true)),el('p','Изучено мест: '+Object.values(s.regions).filter(v=>v.found).length+'/4 · знания '+s.knowledge,'waMeta61'),el('p','Лес · деревьев на корню: '+s.trees+' (не склад)','waMeta61'),...found.slice(0,8).map(([name,v])=>worksDiscovery62(s,name,v)),...(!found.length?[el('p','Записей об открытиях пока нет','waMeta61')]:[]));
  const guesses=Object.keys(s.ideas58).filter(k=>!s.known58[k]);
- $('ideas58').textContent=guesses.length?'Гипотезы · '+guesses.join(', '):'';
+ $('ideas58').textContent=guesses.length?'Гипотезы, не проверено: '+guesses.join(', '):'';
  $('supply61').replaceChildren(...s.people.filter(p=>p.age>=16).map(p=>workLine61(p.name+' · '+roleLabel61(p),p.plan||p.action||'Ожидает')));
 }
 
@@ -4574,7 +4701,7 @@ function render(s){
  $('families59').replaceChildren(...s.families59.map(x=>el('p',x)));
  $('chain58').textContent=s.brief58;
  const k58=JSON.stringify(s.db58);
- if(k58!==dbKey58){dbKey58=k58;$('db58').replaceChildren(...s.db58.map(t=>el('p',t)))}
+ if(k58!==dbKey58){dbKey58=k58;$('db58').replaceChildren(...s.db58.map(worksStock62))}
  const tomb=JSON.stringify(s.dead.map(p=>[p.id,p.death_day]));
  if(tomb!==deadKey58){deadKey58=tomb;$('memtitle58').textContent='Память поселения · '+s.dead.length;
  $('dead58').replaceChildren(...[...s.dead].reverse().map(q=>{
