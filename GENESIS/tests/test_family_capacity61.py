@@ -26,6 +26,16 @@ def world(g, counts):
     return s
 
 
+def split_household(g):
+    s = world(g, [3, 4, 6, 6])
+    father, mother, _, neighbour, *rest = s['people']
+    mother['home'], neighbour['home'] = neighbour['home'], mother['home']
+    for child in rest[:3]:
+        child.update(age=9, role='ученик', parents=[101, 102])
+    s.update(gemma_enabled=False, school=True)
+    return s
+
+
 def crafts(g):
     job, _ = g.make_request()
     strategy = [menu[0] for menu in job['fields']]
@@ -49,6 +59,46 @@ class FamilyCapacity(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('nova_under_test', path)
         self.g = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.g)
+
+    def test_safe_second_choice_before_ranking(self):
+        g = self.g
+        s = split_household(g)
+        before = [p['home'] for p in s['people']]
+        self.assertIn('дом №2', g.families59()[0])
+        self.assertEqual([p['home'] for p in s['people']], before)
+        g.community_plan()
+        self.assertEqual([p['home'] for p in s['people']], [1, 1] + before[2:])
+        self.assertFalse(g.birth_block(s['people'][1], s['people'][0]))
+
+    def test_real_steps_leave_unrelated_children_in_place(self):
+        g = self.g
+        s = split_household(g)
+        before = [p['home'] for p in s['people']]
+        g.save()
+        g.s = g.load()
+        g.restore_homes61()
+        self.assertEqual([p['home'] for p in g.s['people']], before)
+        for i in (0, 1, 4, 7):
+            turn = g.s['turn']
+            g.step(resident_id=i)
+            self.assertFalse(g.error, g.error)
+            self.assertEqual(g.s['turn'], turn + 1)
+            self.assertEqual([p['home'] for p in g.s['people']], [1, 1] + before[2:])
+        self.assertEqual(sum('семья заселилась' in line for line in g.s['log']), 1)
+        self.assertFalse(any('дети останутся одни' in line for line in g.s['log']))
+
+    def test_both_homes_need_their_only_adult(self):
+        g = self.g
+        s = split_household(g)
+        for child in s['people'][2:4]:
+            child.update(age=8, role='ученик')
+        before = [p['home'] for p in s['people']]
+        self.assertIn('дети останутся одни', g.families59()[0])
+        for i in (0, 1, 4):
+            g.step(resident_id=i)
+            self.assertFalse(g.error, g.error)
+            self.assertEqual([p['home'] for p in s['people']], before)
+        self.assertFalse(any('семья заселилась' in line for line in s['log']))
 
     def test_three_vacancies_together(self):
         g = self.g
