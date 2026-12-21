@@ -1,0 +1,136 @@
+"""Real NOVA route smoke in Chromium with disposable synthetic world state."""
+import json
+import os
+from pathlib import Path
+import argparse
+import queue
+import tempfile
+import threading
+import time
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+parser=argparse.ArgumentParser()
+parser.add_argument('source',type=Path)
+parser.add_argument('--screenshots',type=Path)
+args=parser.parse_args()
+os.environ['NOVA_STRATEGY_SOURCE']=str(args.source.resolve(strict=True))
+screens=args.screenshots
+if screens:screens.mkdir(parents=True,exist_ok=True)
+from test_housing_strategy_acceptance import StrategyAcceptance,g
+
+qa=StrategyAcceptance()
+def update(**values):
+    with g.lock:
+        g.s.update(values)
+        g.state_cache_at=0
+
+def visible_in_pane(page,pane,selector):
+    return page.locator(selector).evaluate('el => {const r=el.getBoundingClientRect(), p=el.closest(".pane").getBoundingClientRect();return r.top>=p.top && r.bottom<=p.bottom}')
+
+with tempfile.TemporaryDirectory() as d:
+    g.P=Path(d)/'save.json'; g.AUDIT=Path(d)/'audit.jsonl'
+    qa.setUp()
+    update(done=False,houses=0,house_levels=[],wood=2,boards=0)
+    with g.NovaHTTPServer(('127.0.0.1',8160),g.H) as server:
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        url='http://127.0.0.1:8160'
+        try:
+            with sync_playwright() as p:
+                browser=p.chromium.launch()
+                for width,height in ((320,640),(390,844)):
+                    qa.setUp()
+                    update(done=False,houses=0,house_levels=[],wood=2,boards=0,next_plan=1000)
+                    g.brain_task=None
+                    page=browser.new_page(viewport=dict(width=width,height=height),is_mobile=True,has_touch=True,service_workers='block')
+                    errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
+                    page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
+                    page.goto(url,wait_until='domcontentloaded')
+                    expect(page.locator('#status')).to_contain_text('Пауза')
+                    assert page.locator('#pane-world #ask').count()==0
+                    expect(page.locator('#ask')).not_to_be_visible()
+                    full=page.locator('#full')
+                    full.tap()
+                    expect(full).to_have_text('Выйти')
+                    expect(page.locator('#screen61-speed')).to_be_visible()
+                    page.wait_for_function('''() => {
+                        const wrap=document.querySelector('#mapwrap'), map=document.querySelector('#map');
+                        const a=wrap.getBoundingClientRect(), b=map.getBoundingClientRect();
+                        return a.height>innerHeight*.82&&b.height>=a.height-.5&&b.width>a.width
+                          &&Math.abs(b.width/b.height-600/680)<.005;
+                    }''')
+                    scroll=page.locator('#mapwrap')
+                    scroll.evaluate('(w)=>{w.scrollLeft=0}')
+                    before=scroll.evaluate('(w)=>w.scrollLeft')
+                    area=scroll.bounding_box()
+                    x=area['x']+area['width']*.76
+                    y=area['y']+area['height']*.55
+                    cdp=page.context.new_cdp_session(page)
+                    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+                    for i in range(1,13):
+                        x-=area['width']*.043
+                        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y}]})
+                        page.wait_for_timeout(22)
+                    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+                    page.wait_for_function('(v)=>document.querySelector("#mapwrap").scrollLeft>v+12',arg=before)
+                    if screens:page.screenshot(path=str(screens/f'map-{width}.png'))
+                    page.locator('#resetzoom').tap()
+                    expect(page.locator('#resetzoom')).to_have_text('К поселению')
+                    page.wait_for_function('''() => {
+                        const w=document.querySelector('#mapwrap').getBoundingClientRect();
+                        const m=document.querySelector('#map').getBoundingClientRect();
+                        return m.width<=w.width+.5&&m.height<=w.height+.5;
+                    }''')
+                    full.tap()
+                    expect(full).to_have_text('Экран')
+                    page.locator('[data-tab=work]').click()
+                    expect(page.locator('#work')).to_contain_text('Дом № 1')
+                    expect(page.locator('#work')).to_contain_text('Каркас ещё не готов')
+                    assert visible_in_pane(page,'work','#work .waCard61')
+                    if screens:page.screenshot(path=str(screens/f'works-{width}.png'))
+                    expect(page.locator('#discoverMeta61')).not_to_contain_text('Сегодня')
+                    update(known58={'Камень':dict(day=g.s['day']+1,name=g.s['people'][0]['name'])})
+                    expect(page.locator('#discoverMeta61')).to_have_text('Сегодня: 1')
+                    page.locator('summary').filter(has_text='Открытия').first.click()
+                    expect(page.locator('#discover61')).to_contain_text('Камень')
+                    update(day=g.s['day']+1)
+                    expect(page.locator('#discoverMeta61')).to_have_text('1')
+                    page.locator('[data-tab=ai]').click()
+                    expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
+                    assert visible_in_pane(page,'ai','#master')
+                    expect(page.locator('#aiDiagnostics61')).not_to_have_attribute('open','')
+                    page.locator('#aiDiagnostics61 > summary').click()
+                    page.locator('#manualRequest61 > summary').click()
+                    expect(page.locator('#ask')).to_be_visible()
+                    with page.expect_response(lambda r:r.url.endswith('/ask') and r.request.method=='POST') as manual:
+                        page.locator('#ask').click()
+                    assert manual.value.ok,manual.value.status
+                    expect(page.locator('#reply')).to_contain_text('Просьба передана')
+                    page.locator('#aiDiagnostics61 > summary').click()
+                    qa.setUp()
+                    with g.lock:
+                        qa.submit('Снабжение','Доставить еду','По профессии')
+                        g.s['director']['effects']={'еда доставлена':5}
+                        g.state_cache_at=0
+                    expect(page.locator('#master')).to_contain_text('еда доставлена +5')
+                    expect(page.locator('#master')).to_contain_text('Снабжение')
+                    assert visible_in_pane(page,'ai','.waResult61')
+                    if screens:page.screenshot(path=str(screens/f'ai-{width}.png'))
+                    page.get_by_text('Подробности плана',exact=True).click()
+                    expect(page.locator('#master details')).to_have_attribute('open','')
+                    update(boards=6)
+                    expect(page.locator('#master details')).to_have_attribute('open','')
+                    page.locator('#aiDiagnostics61 > summary').click()
+                    with page.expect_response(lambda r:r.url.endswith('/gemma') and r.request.method=='POST') as change:
+                        page.locator('#gemmatoggle').click()
+                    assert change.value.ok, change.value.status
+                    expect(page.locator('#aiActivity61')).to_have_text('Gemma выключена')
+                    expect(page.locator('#master')).to_contain_text('НЕ АКТИВЕН')
+                    assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
+                    assert not errors,errors
+                    print(f'{width}x{height}: map touch + fit, tasks, discovery date, status, results, and HTTP controls passed')
+                    page.close()
+                browser.close()
+        finally:
+            server.shutdown(); thread.join()
