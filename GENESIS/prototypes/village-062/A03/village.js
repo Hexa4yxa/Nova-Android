@@ -8,28 +8,37 @@ const village03 = (() => {
     });
   }
   Promise.all([load(atlas,'@VILLAGE@'),load(valley,'@VALLEY@'),load(stream,'@RIVER@')]).then(()=>{
+    ready=true; last='';
+    if(state)draw(state);
+  }).catch(()=>{canvas.dataset.a03='fallback'});
+  let lastRiver;
+  function border(river){
     // Fill letterboxing with scenery only. No new hit targets or zoom changes.
+    if(lastRiver===river)return;
+    lastRiver=river;
     const wrap=canvas.parentElement;
     if(wrap){
       const sky=document.createElement('canvas');
       sky.width=W;sky.height=H+440;
       const c=sky.getContext('2d');
-      c.drawImage(valley,0,0,W,H+440);
+      c.fillStyle='#122c24';c.fillRect(0,0,W,H+440);
       c.save();c.translate(0,220);c.scale(1,-1);
-      c.drawImage(valley,0,0,valley.width,340,0,0,W,174);
+      c.drawImage(valley,0,0,valley.width,333,0,0,W,220);
       c.restore();
       const shade=c.createLinearGradient(0,0,0,220);
-      shade.addColorStop(0,'#14352d');shade.addColorStop(.53,'#183833ad');shade.addColorStop(1,'#14253629');
+      shade.addColorStop(0,'#14352d');shade.addColorStop(.53,'#183833ad');shade.addColorStop(1,'#1425364d');
       c.fillStyle=shade;c.fillRect(0,0,W,220);
-      c.drawImage(valley,0,valley.height-250,valley.width,250,0,900,W,220);
+      const source=river?stream:valley;
+      c.save();c.translate(0,900);c.transform(1,0,-.37,-1,0,0);
+      c.drawImage(source,0,source.height-122,source.width,122,0,0,W,220);
+      c.drawImage(source,source.width-3,source.height-122,3,122,W,0,85,220);
+      c.restore();
       const low=c.createLinearGradient(0,900,0,1120);
-      low.addColorStop(0,'#09261e82');low.addColorStop(1,'#0b1f1b');
+      low.addColorStop(0,'#0b1c1c57');low.addColorStop(.4,'#0b1f1bdb');low.addColorStop(1,'#0b1f1b');
       c.fillStyle=low;c.fillRect(0,900,W,220);
       wrap.style.background='center center / 100% auto no-repeat url("'+sky.toDataURL('image/webp',.74)+'") #122c24';
     }
-    ready=true; last='';
-    if(state)draw(state);
-  }).catch(()=>{canvas.dataset.a03='fallback'});
+  }
   // 4x5 contact sheet. Last row reuses the two A02 buildings and wall twins.
   function tile(i,x,y,w,h){
     g.drawImage(atlas,i%4*200,Math.floor(i/4)*200,200,200,x-w/2,y-h,w,h);
@@ -138,6 +147,7 @@ const village03 = (() => {
     tracks();
     // Undiscovered regions show only the generic landscape.
     const river=!!s.regions.river?.found;
+    border(river);
     if(river){
       g.save();
       for(let i=0;i<10;i++){
@@ -160,7 +170,7 @@ const village03 = (() => {
     }
     for(let j=0;j<30;j++){
       const x=21+j%6*26+r()*8,y=40+Math.floor(j/6)*22+r()*8,w=36+r()*16;
-      if(j<s.trees)structure(11,x,y,w,w*1.26);
+      if(j<s.trees)structure(11,x,y,w,Math.min(y-1,w*1.26));
       else{oval(x,y,5,3,'#6f441a');oval(x,y-2,4,2,'#edbc72')}
     }
     // Permanent places in NOVA62.places. No simulated crop age or yield.
