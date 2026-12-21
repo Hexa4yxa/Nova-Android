@@ -1,0 +1,115 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -3064,11 +3064,30 @@
+ #quick_speed{min-width:0;width:100%;padding:4px 6px;text-align:center;font-weight:700;color:#f5dda2;background:#1b372f}
+ #society{margin:5px 0 12px}
+ #society p{margin:5px 0}
+-.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style></head>
++.craft58{background:#162e28;border:1px solid #49665d;border-radius:13px;padding:11px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.craft58 b{color:#f5d388}.craft58 p,#bio58 p,#dead58 p,#db58 p{margin:5px 0;color:#ceddd4;font-size:13px}#mass58{width:100%;height:8px;accent-color:#e7c277}#bio58 p,#db58 p,#dead58 details{padding:6px 8px;border-left:2px solid #977c45;background:#142721}#load58{margin-top:6px}#dead58{max-height:46vh;overflow:auto}</style><style>#master{padding:12px;background:#203d33;color:#ffe4aa}#master p{margin-top:6px;color:#eef5e8}#roster>div{padding:10px 4px;border-bottom:1px solid #355044}#roster b{color:#efce8d}#roster small{display:block;margin-top:3px}a[download]{display:block;padding:12px;color:#ffda94}#pane-mind{overflow-wrap:anywhere;padding-bottom:18px}#pane-mind a{color:#ffda94}#pane-mind h2{margin:8px 0}#filter51{width:100%;margin:6px 0}.mindentry{padding:12px;margin:8px 0;background:#192f29;border-radius:12px;border-left:3px solid #799e86}.mindentry b,#personal51 b{color:#f3d79f}.mindentry p,#personal51 p{font-size:14px;line-height:1.42;margin:6px 0}.mindentry .reply51{color:#aadfbc}.mindentry .fix51{color:#ffcb98}#impact51{padding:10px;margin-bottom:6px;background:#213d34;border-radius:10px}#impact51 summary{color:#f3d79f;cursor:pointer}#measures51 small{margin-top:5px}#overview51{border-color:#e5bd7a}#quick_speed{font-size:12px;padding:2px}#pane-mind small{display:block;line-height:1.45}.tabs button{min-width:0}</style><style>
++#observer60-open{order:3;flex:none;align-self:stretch;text-align:left;min-height:36px;margin:0 2px;padding:4px 9px;border-color:#776545;background:linear-gradient(110deg,#213c32,#1b3028);color:#ffe4a8;font-size:12px;font-weight:650}
++#observer60-open::after{content:'›';float:right;font-size:16px}
++#pane-world:fullscreen #observer60-open,#pane-world.map-focus #observer60-open{display:none}
++#observer60{width:min(calc(100% - 20px),480px);max-width:none;max-height:calc(100dvh - 20px);padding:12px;border:1px solid #8c7951;background:radial-gradient(ellipse at top left,#2c4739,#142822 57%);overflow:auto;overflow-wrap:anywhere}
++#observer60 .ob60-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px}
++#observer60 h2{font:700 23px Georgia,serif;color:#ffe4a8}
++#observer60 p,#observer60 h3{margin:0}
++#observer60 .ob60-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
++#observer60 .ob60-stat,#observer60 .ob60-card{border:1px solid #486253;background:#182f29;border-radius:10px;padding:6px 8px}
++#observer60 .ob60-stat b{display:block;font-size:16px;color:#f1f2de}
++#observer60 .ob60-stat small,#observer60 .ob60-sub{font-size:12px;color:#c6d4c9}
++#observer60 .ob60-card{margin-top:7px}
++#observer60 h3{font:700 15px system-ui;color:#f1cf88;margin-bottom:2px}
++#observer60 #observer60-transit{margin-top:5px}
++#observer60 .ob60-row{padding:4px 0;border-top:1px solid #3b5346;display:grid;gap:2px}
++#observer60 .ob60-row small{font-size:12px;color:#c6d4c9}
++#observer60 .ob60-live{color:#b3dec0}#observer60 .ob60-wait{color:#f1cf88}
++#observer60 #observer60-residents{max-height:34dvh;overflow:auto;scrollbar-width:thin}
++</style></head>
+ <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.60</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
+ <div class="pane" id="pane-world"><section><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
+ <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
+-<div id="bar"></div><p id="why"></p><div id="stats"></div></div></section>
++<div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Поселение · обзор</button><div id="stats"></div></div></section>
+ <div id="quick"></div>
+ 
+ <button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></div>
+@@ -3128,7 +3147,15 @@
+ <p id="guide50"></p><div id="personal51"></div><label for="profile">Характер и личный промт</label><textarea id="profile" maxlength="500" rows="4"></textarea>
+ <small>Текст читает локальная Gemma. Без неё действуют правила.</small></details>
+ <details id="memorydetail"><summary>Последние события</summary><div id="memory"></div></details>
+-</div><div class="residentfooter"><p id="saved" role="status"></p><button id="save" disabled>Сохранить изменения</button></div></dialog></main>
++</div><div class="residentfooter"><p id="saved" role="status"></p><button id="save" disabled>Сохранить изменения</button></div></dialog>
++<dialog id="observer60" aria-labelledby="observer60-title">
++<div class="ob60-head"><h2 id="observer60-title">Поселение</h2><button id="observer60-close" type="button" aria-label="Закрыть обзор">×</button></div>
++<div id="observer60-stocks" class="ob60-stats" aria-label="Запасы"></div>
++<p id="observer60-transit" class="ob60-sub"></p>
++<div class="ob60-card"><h3>Жильё</h3><p id="observer60-housing" class="ob60-sub"></p><p id="observer60-project"></p><p id="observer60-reason" class="ob60-sub"></p></div>
++<div class="ob60-card"><h3>Жители</h3><div id="observer60-residents"></div></div>
++</dialog>
++</main>
+ <script>
+ 'use strict';
+ // The renderer is cosmetic only. Every building, person and resource is read from /state.
+@@ -3710,6 +3737,54 @@
+ }
+ $('filter51').onchange=()=>{if(state)renderMind(state)};
+ let dbKey58='',deadKey58='';
++// Read-only observer of the same committed snapshot as the map and the resident roster.
++function observer60Model(s){
++ const people=s.people||[],cargo=new Map();
++ for(const p of people){const bag=p.pack58;if(bag&&Number.isFinite(bag.units)&&bag.units>0){const label=bag.title||'Груз без категории';cargo.set(label,(cargo.get(label)||0)+bag.units)}}
++ const active=s.active&&people[s.active.i]&&s.active.label?people[s.active.i].id:null;
++ const residents=people.map(p=>{
++  const plan=p.plan||'',last=p.action||'Действие не записано';
++  if(p.id===active)return [p.name,s.running?'Сейчас':'На паузе',s.active.label,'ob60-live'];
++  if(/^(Жду |Каркас ·|Нужно поесть$|Сначала отдых$)/.test(plan))return [p.name,'Ожидание',plan,'ob60-wait'];
++  if(/^Последнее · /.test(plan))return [p.name,'Последнее',plan.slice('Последнее · '.length),''];
++  if(plan&&plan!==last)return [p.name,'Сведения',plan,''];
++  return [p.name,'Последнее',last,''];
++ });
++ const floor=s.community_build?.kind==='floor'?s.community_build:null;
++ let project='Новый дом не строится',pending=false;
++ if(!s.done||s.expand){project=(!s.done?'Первый дом':'Дом № '+(s.houses+1))+' · '+s.progress+'/12 досок';pending=true}
++ else if(floor){project='Дом № '+(floor.home+1)+' · второй этаж · '+floor.progress+'/'+floor.cost+' досок';pending=true}
++ const haveBoards=s.boards>0,boardsWait=residents.find(r=>r[2]==='Жду доски с лесопилки');
++ const reason=!pending?'':boardsWait&&!haveBoards&&!cargo.get('Доски')
++  ?boardsWait[0]+' ждёт доски с лесопилки.'
++  :'Причина возможного ожидания не указана.';
++ const connected=people.filter(p=>p.home!=null).length;
++ return {residents,cargo:[...cargo],project,reason,connected};
++}
++let observer60Sig='';
++function renderObserver60(s){
++ const d=$('observer60');
++ if(!d.open)return;
++ const v=observer60Model(s);
++ const sig=JSON.stringify([v,s.wood,s.boards,s.food,s.houses,s.capacity]);
++ if(sig===observer60Sig)return;
++ observer60Sig=sig;
++ $('observer60-stocks').replaceChildren(...[[s.wood,'Брёвна'],[s.boards,'Доски'],[s.food,'Еда']].map(([n,label])=>{
++  const box=el('div','','ob60-stat');box.append(el('b',String(n)),el('small',label));return box;
++ }));
++ const carried=v.cargo.map(([label,n])=>label+' ×'+n);
++ $('observer60-transit').textContent='В пути: '+(carried.join(' · ')||'нет записанных грузов');
++ $('observer60-housing').textContent='Домов '+s.houses+' · расселено '+v.connected+' из '+v.residents.length+' · вместимость '+s.capacity;
++ $('observer60-project').textContent=v.project;
++ $('observer60-reason').textContent=v.reason;
++ $('observer60-reason').hidden=!v.reason;
++ $('observer60-residents').replaceChildren(...(v.residents.length?v.residents.map(([name,status,task,cls])=>{
++  const row=el('div','','ob60-row');row.append(el('b',name+' · '+status,cls),el('small',task));return row;
++ }):[el('p','Нет жителей','ob60-sub')]));
++}
++$('observer60-open').onclick=()=>{$('observer60').showModal();if(state)renderObserver60(state)};
++$('observer60-close').onclick=()=>$('observer60').close();
++
+ function render(s){
+  $('families59').replaceChildren(...s.families59.map(x=>el('p',x)));
+  $('route59').textContent=s.steps59;
+@@ -3724,6 +3799,7 @@
+ 
+  renderMind(s);
+  state=s;
++ renderObserver60(s);
+  updateAudio(s);
+  if(!$('agentprofile').dataset.loaded){$('agentprofile').value=s.council_profiles[$('agent').value];$('agentprofile').dataset.loaded='1'}
+  const plan=s.director;
