@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       PYTHONDONTWRITEBYTECODE: '1'
+      PLAYWRIGHT_BROWSERS_PATH: '0'
       CASE: GENESIS/prototypes/village-062/B04
     steps:
       - uses: actions/checkout@v4

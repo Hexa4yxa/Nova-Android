@@ -174,9 +174,15 @@ def mobile(g, worlds, url, screens):
             full = page.locator("#full")
             full.tap()
             expect(full).to_have_text("Выйти")
+            page.wait_for_function("""() => {
+                const r = canvas.getBoundingClientRect(), w = $('mapwrap').getBoundingClientRect();
+                return screen61 && w.height > innerHeight * .82 && r.height >= w.height-.5 && r.width > w.width;
+            }""")
             pinch(page)
             full.tap()
             expect(full).to_have_text("Экран")
+            page.wait_for_function("width=>!screen61 && !fitQueued && canvas.getBoundingClientRect().width===width",
+                                   arg=camera["width"])
             assert page.locator("#map").bounding_box() == camera
             assert not errors, errors
             page.close()
@@ -191,11 +197,14 @@ def main():
     parser.add_argument("--engine-only", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
+        home = os.environ.get("HOME")
         os.environ["HOME"] = folder
         source = Path(folder) / "game.py"
         source.write_bytes(args.source.read_bytes())
         print("SHA256", hashlib.sha256(source.read_bytes()).hexdigest(), flush=True)
         g, worlds = scenes(source)
+        if home is not None:
+            os.environ["HOME"] = home
         if not args.engine_only:
             args.screens.mkdir(parents=True, exist_ok=True)
             with g.NovaHTTPServer(("127.0.0.1", 0), g.H) as server:
