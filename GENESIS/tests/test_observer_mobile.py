@@ -191,6 +191,7 @@ with tempfile.TemporaryDirectory() as d:
                     page.locator('[data-tab=work]').click()
                     expect(page.locator('#work')).to_contain_text('Дом № 1')
                     expect(page.locator('#work')).to_contain_text('Каркас ещё не готов')
+                    expect(page.locator('#work svg[data-work-art="house"]')).to_have_count(1)
                     assert visible_in_pane(page,'work','#work .waCard61')
                     if screens:page.screenshot(path=str(screens/f'works-{width}.png'))
                     expect(page.locator('#discoverMeta61')).not_to_contain_text('Сегодня')
@@ -200,12 +201,46 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#discover61')).to_contain_text('Камень')
                     update(day=g.s['day']+1)
                     expect(page.locator('#discoverMeta61')).to_have_text('1')
+                    with g.lock:
+                        g.s['known58']['Ягоды']=dict(day=g.s['day'],name='Лина')
+                        g.s['known58']['Грибы']=dict(day=g.s['day'],name='Савр')
+                        g.s['stock58'].update({'Ягоды':4,'Грибы':2})
+                        g.s['ideas58']['Пробная идея']=dict(place='forest',tool='Пресс',purpose='ремесло',sampled59=False)
+                        g.state_cache_at=0
+                    expect(page.locator('#discover61')).to_contain_text('на складе 4')
+                    expect(page.locator('#ideas58')).to_contain_text('Гипотезы, не проверено: Пробная идея')
+                    page.locator('#allStores61').evaluate('(e)=>e.open=true')
+                    for key in ('berries','mushrooms','logs'):
+                        art=page.locator(f'#db58 svg[data-work-art="{key}"]')
+                        expect(art).to_have_count(1)
+                        expect(art).to_have_attribute('aria-hidden','true')
+                        assert art.bounding_box()['width']<=22
+                    assert page.locator('#pane-work').evaluate('node => node.scrollWidth<=node.clientWidth+1')
+                    with g.lock:
+                        g.gemma_health=('ready','Доступна',time.monotonic())
+                        g.generation52.update(success=False,error='',seconds=0)
+                        g.state_cache_at=0
                     page.locator('[data-tab=ai]').click()
+                    expect(page.locator('#aiActivity61')).to_have_text('Модель на связи')
+                    expect(page.locator('#gemmastatus')).to_have_text('Ждём первый ответ')
+                    expect(page.locator('#aiConnectionJump61')).not_to_be_visible()
                     expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
                     assert visible_in_pane(page,'ai','#master')
                     expect(page.locator('#aiDiagnostics61')).not_to_have_attribute('open','')
                     expect(page.locator('#sync53')).not_to_be_visible()
-                    page.locator('#aiDiagnostics61 > summary').click()
+                    with g.lock:
+                        g.generation52.update(success=True,error='',seconds=.1)
+                        g.state_cache_at=0
+                    expect(page.locator('#gemmastatus')).to_have_text('Модель уже ответила.')
+                    expect(page.locator('#master')).not_to_contain_text('Ответ принят')
+                    with g.lock:
+                        g.gemma_health=('offline','Нет ответа от порта 8090',time.monotonic())
+                        g.state_cache_at=0
+                    expect(page.locator('#aiActivity61')).to_have_text('Модель не на связи')
+                    page.locator('#aiConnectionJump61').tap()
+                    expect(page.locator('#aiConnection61')).to_have_attribute('open','')
+                    expect(page.get_by_role('button',name='Проверить генерацию')).to_be_visible()
+                    expect(page.locator('a[href="/ai-audit"]')).not_to_be_visible()
                     page.locator('#manualRequest61 > summary').click()
                     expect(page.locator('#ask')).to_be_visible()
                     with page.expect_response(lambda r:r.url.endswith('/ask') and r.request.method=='POST') as manual:
@@ -215,10 +250,19 @@ with tempfile.TemporaryDirectory() as d:
                     page.locator('#aiDiagnostics61 > summary').click()
                     qa.setUp()
                     with g.lock:
+                        g.gemma_health=('ready','Доступна',time.monotonic())
                         qa.submit('Снабжение','Доставить еду','По профессии')
-                        g.s['director']['effects']={'еда доставлена':5}
+                        farmer=next(q for q in g.s['people'] if q['role']=='фермер')
+                        farmer.update(carry=5,cargo_role='фермер')
+                        before=copy.deepcopy(g.s)
+                        g.apply(farmer,'supply','Доставить еду')
+                        g.record_effects(before,'supply',farmer)
+                        assert g.s['director']['effects']['еда доставлена']==5
                         g.state_cache_at=0
-                    expect(page.locator('#master')).to_contain_text('еда доставлена +5')
+                    expect(page.locator('#master')).to_contain_text('Доставлено еды: 5')
+                    expect(page.locator('#master')).to_contain_text('Ответ принят')
+                    expect(page.locator('#master')).not_to_contain_text('+5')
+                    expect(page.locator('#aiConnectionJump61')).not_to_be_visible()
                     expect(page.locator('#master')).to_contain_text('Снабжение')
                     page.locator('#pane-ai').evaluate('(e)=>e.scrollTop=0')
                     ai_layout=panel_layout(page,'#pane-ai',':scope > section')
@@ -233,13 +277,17 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#planDetails61')).to_have_attribute('open','')
                     page.locator('#aiDiagnostics61 > summary').tap()
                     update(clock_hours=g.s['director']['until53'])
-                    expect(page.locator('#master')).to_contain_text('НЕ АКТИВЕН')
+                    expect(page.locator('#master')).to_contain_text('По прошлому плану')
+                    expect(page.locator('#master')).not_to_contain_text('Ответ принят')
                     page.locator('#aiDiagnostics61 > summary').click()
+                    expect(page.locator('#planDetailsBody61')).to_contain_text('НЕ АКТИВЕН')
                     with page.expect_response(lambda r:r.url.endswith('/gemma') and r.request.method=='POST') as change:
                         page.locator('#gemmatoggle').click()
                     assert change.value.ok, change.value.status
-                    expect(page.locator('#aiActivity61')).to_have_text('Gemma выключена')
+                    expect(page.locator('#aiActivity61')).to_have_text('Модель выключена')
                     expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
+                    page.locator('#aiExports61 > summary').tap()
+                    expect(page.get_by_role('link',name='Скачать журнал ответов Gemma')).to_be_visible()
                     expect(page.locator('#aiDiagnostics61 a[href="/ai-audit"]')).to_be_visible()
                     expect(page.locator('#aiDiagnostics61 a[href="/report"]')).to_be_visible()
                     page.locator('#aiDiagnostics61 summary').filter(has_text='Тесты в отдельном мире').click()
@@ -404,7 +452,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#quality')).to_have_value('eco')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, native pinch and pan, tasks, discoveries, AI, Journal, resident portraits/cards/ranks, recovery and HTTP exports passed')
+                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, native pinch and pan, Works artwork, truthful AI, Journal, resident portraits/cards/ranks, recovery and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
