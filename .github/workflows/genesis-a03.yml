@@ -1,0 +1,41 @@
+name: GENESIS A03 central village
+on:
+  push:
+    branches: [genesis/astra-village-062]
+    paths-ignore:
+      - GENESIS/HANDOFF.md
+      - GENESIS/DECISIONS.md
+      - GENESIS/prototypes/village-062/A03/README.md
+      - GENESIS/prototypes/village-062/A03/views.webp
+permissions:
+  contents: read
+jobs:
+  village:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PLOT: GENESIS/prototypes/village-062/A03
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isolated candidate
+        run: python "$PLOT/assemble.py" "$RUNNER_TEMP/village.py"
+      - name: Install test browser
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: A03 progress, touch, and A02 regression
+        run: python "$PLOT/test_village.py" --chromium --screens screenshots
+      - name: Keep synthetic portrait comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a03-portrait
+          path: screenshots
+          retention-days: 7
+      - name: Existing mobile regression, pinch and fullscreen
+        run: HOME="$(mktemp -d)" python GENESIS/tests/test_observer_mobile.py "$RUNNER_TEMP/village.py"
