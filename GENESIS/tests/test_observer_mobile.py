@@ -283,8 +283,9 @@ with tempfile.TemporaryDirectory() as d:
                         toren=next(q for q in residents if q['id']==0)
                         toren.update(action='Доставил брёвна',acted49='13:20',last_reason='Правила · склад ждёт древесину',
                                      hunger=58,energy=54,memory=['Доставлены брёвна'])
+                        toren['skill'].update({'Порог А':19.9,'Порог Б':20,'Порог В':40,'Порог Г':75})
                         residents[-1].update(age=10,role='ученик',specialty='ученик',parents=[0],
-                                             birth_day=1,action='ожидает',memory=[],acted49='')
+                                             birth_day=1,action='ожидает',memory=[],acted49='',skill={})
                         update(people=residents[:-1],boards=0,frame58=True,done=False,houses=0,house_levels=[],food=20,gemma_enabled=True)
                         qa.submit('Снабжение','Доставить еду','По профессии')
                         g.active=dict(i=0,label='Несёт новый груз',x=110,y=110,dest='mill',source='Правила')
@@ -337,6 +338,23 @@ with tempfile.TemporaryDirectory() as d:
                     page.locator('#residentSkills61 > summary').tap()
                     expect(page.locator('#residentfamily')).to_contain_text('Дети: Проверка 21')
                     expect(page.locator('#residentskills')).to_be_visible()
+                    snapshot=page.request.get(url+'/state').json()
+                    assert snapshot['skill_ranks61']==[[0,'Новичок'],[20,'Ученик'],[40,'Умелец'],[75,'Мастер']]
+                    saved_points=next(q['skill'] for q in snapshot['people'] if q['id']==0)
+                    for name,points,rank in [('Порог А','19,9','Новичок'),('Порог Б','20','Ученик'),
+                                             ('Порог В','40','Умелец'),('Порог Г','75','Мастер')]:
+                        row=page.locator('#residentskills .residentSkill61').filter(has_text=name)
+                        expect(row.locator('.skillPoints61')).to_have_text(points+' балл.')
+                        expect(row.locator('.skillRank61')).to_have_text(rank)
+                    expect(page.locator('#residentSkillRanks61')).to_contain_text('Мастер с 75')
+                    after_read=page.request.get(url+'/state').json()
+                    assert next(q['skill'] for q in after_read['people'] if q['id']==0)==saved_points
+                    with g.lock:
+                        toren['skill']['Порог А']=20
+                        g.state_cache_at=0
+                    row=page.locator('#residentskills .residentSkill61').filter(has_text='Порог А')
+                    expect(row.locator('.skillPoints61')).to_have_text('20 балл.')
+                    expect(row.locator('.skillRank61')).to_have_text('Ученик')
                     page.locator('#residentSkills61 > summary').tap()
                     page.locator('#residentLife61 > summary').tap()
                     expect(page.locator('#memory')).to_contain_text('Доставлены брёвна')
@@ -362,6 +380,11 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#name')).to_have_text('Проверка 21')
                     expect(page.locator('#residentPortrait61 svg')).to_have_attribute('data-portrait','sprout')
                     expect(page.locator('#residenttask')).to_contain_text('Пока не записано')
+                    expect(page.locator('#residentSkillRanks61')).not_to_be_visible()
+                    page.locator('#residentSkills61 > summary').tap()
+                    expect(page.locator('#residentskills')).to_contain_text('Навыков пока нет')
+                    expect(page.locator('#residentskills .skillRank61')).to_have_count(0)
+                    page.locator('#residentSkills61 > summary').tap()
                     page.locator('#residentLife61 > summary').tap()
                     expect(page.locator('#memory')).to_contain_text('Пока нет записей')
                     page.locator('#close').tap()
@@ -381,7 +404,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#quality')).to_have_value('eco')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, native pinch and pan, tasks, discoveries, AI, Journal, resident portraits/cards, recovery and HTTP exports passed')
+                    print(f'{width}x{height}: milestones, stock and catalog, fullscreen and Escape, native pinch and pan, tasks, discoveries, AI, Journal, resident portraits/cards/ranks, recovery and HTTP exports passed')
                     page.close()
                 browser.close()
         finally:
