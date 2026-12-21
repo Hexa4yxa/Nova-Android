@@ -1,0 +1,19 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -525,1 +525,3 @@
+     if s['done'] and not s['school'] and not s['community_build'] and not s['expand'] and not need_housing() and s['boards']>=8:choices.append('Построить школу')
++    if s['done'] and not s['expand'] and not s['community_build'] and need_housing():
++        choices.append('Начать жильё')
+@@ -545,2 +547,5 @@
+     seq=s['queue59']
+     if not seq:return
++    if seq[0]=='Начать жильё':
++        community_plan()
++        return
+@@ -573,1 +578,3 @@
+     if ok.get(t):finish59(p['name']+' · '+result)
++    elif t=='Начать жильё' and (s['expand'] or (s['community_build'] or {}).get('kind')=='floor'):
++        finish59('Жилищный проект открыт')
+@@ -2230,1 +2237,2 @@
+     context=json.dumps(state,ensure_ascii=False,separators=(',',':'))
++    context+='\nЖилищная потребность: '+str(need_housing())+'; материалы: '+(chain58('Каркас') if frame_needed58() else 'доски для активной стройки' if construction_need() else 'проект ещё не открыт')
