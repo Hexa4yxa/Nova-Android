@@ -1,0 +1,68 @@
+name: GENESIS B03 resident location audit
+on:
+  push:
+    branches: [genesis/test-b03-residents]
+    paths:
+      - '.github/workflows/genesis-b03-residents.yml'
+      - 'GENESIS/prototypes/village-062/B04/*.py'
+      - 'GENESIS/prototypes/village-062/B04/*.js'
+      - 'GENESIS/prototypes/village-062/B04/*.webp'
+permissions:
+  contents: read
+jobs:
+  residents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      CASE: GENESIS/prototypes/village-062/B04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild exact B03 and reproduce the ambiguous location
+        run: |
+          python "$CASE/compose.py" B03.py
+          python "$CASE/test_location.py" B03.py
+          HOME="$(mktemp -d)" python B03.py --suite60
+      - name: Prepare Chromium
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: Independent resident scenarios on two phone viewports
+        run: python "$CASE/test_residents.py" B03.py qa-screens
+      - name: Save synthetic frames for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-residents
+          path: qa-screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Export only the four synthetic frames for the repository review
+        if: always()
+        run: |
+          for img in qa-screens/{street,by-house}-{360,412}.png; do
+            if test -f "$img"; then
+              sha256sum "$img"
+              base64 -w 4096 "$img" | sed "s|^|FRAME $(basename "$img") |"
+            fi
+          done
+      - name: Stock B03 offline mobile and A03 village tests
+        if: success() || failure()
+        run: |
+          python GENESIS/tests/test_combined_identity.py B03.py --chromium
+          python GENESIS/tests/test_outcomes62.py B03.py --chromium
+          python GENESIS/tests/test_observer_mobile.py B03.py
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'GENESIS/prototypes/village-062/A03')
+          import test_village
+          test_village.build = Path('B03.py').read_bytes
+          sys.argv = ['test_village.py','--chromium']
+          test_village.main()
+          PY
