@@ -1,13 +1,16 @@
 # GENESIS — передача работы
 
-**Последняя сверка: 21 декабря 2026.** Эта страница сообщает, где остановились, а не заменяет [штаб](https://github.com/Hexa4yxa/Nova-Android/issues/42) и журнал Git.
+**Последняя сверка: 21 декабря 2026, после PR №44.** Эта страница сообщает, где остановились, а не заменяет [штаб](https://github.com/Hexa4yxa/Nova-Android/issues/42) и журнал Git.
 
 ## Где продолжить
 
 - Рабочая ветка: `genesis/develop`. Чистая база: [NOVA60.py](baseline/NOVA60.py), SHA-256 `1ecfbfd64b83006a0ee285573d239b6378242b9589f7a05d8cdecdafceadcbef`. `main` не менять.
 - [Заселение](patches/061-family-housing.patch) и [автоход](patches/061-time-gemma.patch) применяются к базе и проверены вместе. На связке прошли локальные регрессии заселения, времени, установщика и сохранения 0.60; отдельно прошёл Hypothesis. [Отчёт](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7909561596).
 - [Стратегия стройки](patches/061-housing-strategy.patch) пока черновая. Следующий шаг: доработать ошибочное автооткрытие стройки без выбора Gemma и убрать зависание устаревшего шага в очереди. [Воспроизведение](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7909332019). Стратегию не накатывать в общий пакет, пока эти проверки не пройдены.
-- [GitHub Actions](../.github/workflows/genesis-qa.yml) настроен; первый успешный прогон пока не подтверждён. Playwright относится к отдельному макету, не к физическому Redmi.
+- [GitHub Actions](../.github/workflows/genesis-qa.yml) настроен; успешны прогоны [макета](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50786065358) и [живого интерфейса из PR №43](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50790002865). Playwright относится к отдельному макету, не к физическому Redmi.
+- [PR №43](https://github.com/Hexa4yxa/Nova-Android/pull/43) добавляет проверенную работу вместо лишнего отдыха и браузерный сценарий живой игры. [GitHub QA](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50790002865) прошёл на staging, не на Redmi. PR ещё не объединён.
+- [PR №44](https://github.com/Hexa4yxa/Nova-Android/pull/44) поверх №43 переносит обзор поселения в настоящий экран. Это отдельная визуальная правка. Локальный HTTP-тест прошёл; браузерная проверка пока не подтверждена.
+- [Исполняемые тесты стратегии](tests/test_housing_strategy_acceptance.py) дают 2 ожидаемых отказа на черновике; успешное завершение одной стройки само по себе не закрывает дефекты.
 - Готового 0.61 нет. После объединения повторить проверки, сохранить один итоговый ZIP. Реальную Gemma и запуск на Redmi ещё не проверяли.
 
 ## Перед каждым рабочим заходом
