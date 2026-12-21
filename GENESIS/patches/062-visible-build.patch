@@ -1,0 +1,107 @@
+--- a/GENESIS/NOVA62.py
++++ b/GENESIS/NOVA62.py
+@@ -6,6 +6,18 @@
+ from pathlib import Path
+ 
+ import sys,re,stat,tempfile
++
++NOVA_VERSION = '0.62'
++NOVA_BUILD = 'B03'
++NOVA_ARCHIVE = f"NOVA_GENESIS_{NOVA_VERSION.replace('.', '')}_{NOVA_BUILD}.zip"
++NOVA_BUILD_LABEL = f"NOVA {NOVA_VERSION} · сборка {NOVA_BUILD}"
++def build_info62():
++    return dict(version=NOVA_VERSION,build=NOVA_BUILD,archive=NOVA_ARCHIVE)
++
++if __name__=='__main__' and sys.argv[1:]==['--build-info']:
++    print(json.dumps(build_info62(),ensure_ascii=False))
++    raise SystemExit
++
+ def install62(rollback=False):
+     """Replace only the known game command. Never launch/stop anything here."""
+     home=Path.home()
+@@ -94,7 +106,7 @@
+         put(button,revised,mode)
+     elif original is None:
+         print('Кнопка NOVA-FARM не найдена. Ручной запуск: python -u "'+str(target)+'"')
+-    print('NOVA 0.62 установлена · http://127.0.0.1:8160. Игра и Gemma не запускались.')
++    print(NOVA_BUILD_LABEL+' установлена · http://127.0.0.1:8160. Игра и Gemma не запускались.')
+ if __name__=='__main__' and ('--install' in sys.argv or '--rollback' in sys.argv):
+     if '--run' in sys.argv or ('--install' in sys.argv and '--rollback' in sys.argv):
+         raise SystemExit('Установка и запуск выполняются отдельно; выбери --install или --rollback.')
+@@ -3627,7 +3639,7 @@
+ 
+ HTML = r"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>NOVA · Живой мир — Самостоятельный разум v0.62</title>
++<title>NOVA · Живой мир v__NOVA_VERSION__ · __NOVA_BUILD__</title>
+ <style>
+ *{box-sizing:border-box}body{margin:0;background:#0e1d1a;color:#f1f2de;font:15px/1.35 system-ui,sans-serif;color-scheme:dark}
+ main{max-width:580px;margin:auto;padding:10px 12px 24px}header,.line,summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@@ -3659,6 +3671,11 @@
+ #appbar{flex:none;min-width:0}
+ header{position:static;padding:1px 1px 3px}
+ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
++#buildHeadline62{display:flex;align-items:center;justify-content:space-between;gap:6px}
++#buildBadge62{flex:none;color:#e5cb94;font-size:11px;white-space:nowrap}
++#pane-more #whatsNew62 summary{display:flex;align-items:center;justify-content:space-between;min-height:44px}
++#whatsNew62 ul{margin:4px 0 8px;padding-left:21px}
++#whatsNew62 li{margin:5px 0}
+ #status{margin:3px 0 4px;font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ #err{font-size:12px;overflow-wrap:anywhere;max-height:2.8em;overflow:auto;margin:2px 0}
+ #playbar{margin:0;display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:5px}
+@@ -3929,7 +3946,7 @@
+ #pane-work .worksStock62{margin:4px 0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+ #pane-work .workHypotheses62{color:#c5bd9b;margin:5px 0 2px}
+ </style></head>
+-<body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.62</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
++<body><main><div id="appbar"><header><div id="buildHeadline62"><h1><span>NOVA</span>Живой мир</h1><small id="buildBadge62">v__NOVA_VERSION__ · __NOVA_BUILD__</small></div><div id="version"></div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
+ <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
+ <div id="project"><div class="line"><b id="title">Первый дом</b><b id="amount"></b></div>
+ <div id="bar"></div><p id="why"></p><button id="observer60-open" type="button" aria-haspopup="dialog">Сводка поселения</button><div id="stats" aria-label="Краткие запасы">
+@@ -3995,6 +4012,10 @@
+ <select id="filter51" aria-label="Раздел журнала"><option value="all">Все записи</option><option value="ask">Молитвы и благословения</option><option value="fix">Поправки к плану</option><option value="done">Выполненные поручения</option></select>
+ <h2>Хроника Новы</h2><p id="era52"></p><div id="book52"></div><div id="entries51"></div></details></div>
+ <div class="pane" id="pane-more" hidden>
++<details id="whatsNew62"><summary>Что нового</summary><small>Версия __NOVA_VERSION__ · сборка __NOVA_BUILD__</small>
++<ul><li>Замысел третьего этажа не теряется при временной паузе в работе.</li>
++<li>Готовый этаж даёт два места; распил и укладка досок показаны отдельно.</li>
++<li>Если ответ с советом долго не приходит, поселение продолжает работу.</li></ul></details>
+ <h2>Изображение и звук</h2>
+ <div class="settingrow"><small id="recoverMapHint61">Если карта пропала. Переключает графику на «Экономия».</small><button id="recoverMap" type="button" aria-describedby="recoverMapHint61">Восстановить карту</button></div>
+ <div class="settingrow"><label for="quality">Графика</label><select id="quality"><option value="max">Максимум · 1500 × 1700</option><option value="balanced">Баланс</option><option value="eco">Экономия</option></select></div>
+@@ -5106,7 +5127,7 @@
+  $('society').replaceChildren(el('p','День '+s.day+' · '+s.phase+' · мест '+s.people.length+'/'+s.capacity),el('p','Староста: '+(elder?.name||'—')+' · '+elected),job('Грамотность учеников',avg,100,students.length+' учеников','Школа: '+(s.school?'открыта':'обучение дома')),el('p','Уроков: '+stats.lessons+' · помощи мастерам: '+stats.help+' · общений: '+stats.visits+' · выходных: '+stats.days_off),...s.people.filter(p=>p.caregiver).map(p=>el('p',p.name+' присматривает: '+(p.care_children||[]).map(id=>residentName(s,id)).join(', '))),el('p','Дежурный: '+(s.guard==null?'Нет':residentName(s,s.guard))),el('p','Переселенцы: принято '+stats.accepted+' · отказано '+stats.declined),...(candidate?[el('p',candidate.name+' · '+candidate.specialty+' · '+(candidate.reason||'Ожидает решения'))]:[]),...s.migration_log.slice(-3).reverse().map(x=>el('p',x.name+' · '+x.decision+' · '+x.source+' · '+x.reason,'muted')));
+  const current=s.projects.find(d=>!d.done);$('quick').textContent=d?cname+' · '+d.progress+'/'+d.cost+' досок':current?current.item+' · '+(current.progress||0)+'/3 · '+(s.people.find(p=>p.id===current.id)?.name||'Нет исполнителя'):s.expand?'Дом № '+(s.houses+1)+' · '+s.progress+'/12':'Жители: '+s.people.length+' · Дома: '+s.houses;
+ 
+- $('version').textContent='v0.62 · '+String(Math.floor(s.hour)).padStart(2,'0')+':'+String(Math.floor(s.hour%1*60)).padStart(2,'0')+' · Г'+(s.world_year+1)+' / М'+s.calendar_month+' / Д'+s.calendar_day+' · '+s.season;
++ $('version').textContent=String(Math.floor(s.hour)).padStart(2,'0')+':'+String(Math.floor(s.hour%1*60)).padStart(2,'0')+' · Г'+(s.world_year+1)+' / М'+s.calendar_month+' / Д'+s.calendar_day+' · '+s.season;
+  $('title').textContent=s.done?(s.houses>1?'Домов построено — '+s.houses:'Дом построен'):s.houses?'Строительство':'Первый дом';
+  let value=s.done?(s.damage||s.fence<16?Math.round(s.fence/16*12):0):s.progress;
+   if(s.done)$('title').textContent=s.expand?'Строится дом № '+(s.houses+1):(s.damage?'Ремонт ограждения':current?current.item:s.fence<16?'Защита поселения':'Развитие поселения'); if(s.expand)value=s.progress; else if(s.damage)value=Math.max(0,12-Math.ceil(s.damage/16*12)); else if(current)value=(current.progress||0)*4; else if(s.fence===16&&!s.damage)value=0;
+@@ -5725,7 +5746,7 @@
+         path=self.path.partition('?')[0]
+         if path=="/health":
+             # Deliberately independent of the game lock and Gemma.
+-            b=json.dumps(dict(status='ok',version='0.62',clock_hours=s.get('clock_hours',0),turn=s.get('turn',0),running=running,busy=busy,
++            b=json.dumps(dict(status='ok',**build_info62(),clock_hours=s.get('clock_hours',0),turn=s.get('turn',0),running=running,busy=busy,
+                 since_turn=round(time.monotonic()-last_turn_at,1),busy_seconds=round(time.monotonic()-started,1) if busy else 0,
+                 error=error,gemma=gemma_info(),plans56=s.get('plans56'),assigned56=s.get('assigned56'),diagnostic=s.get('director_diag'),pid=os.getpid(),uptime=round(time.monotonic()-process_started,1)),ensure_ascii=False).encode()
+             return self.send(b,"application/json; charset=utf-8")
+@@ -5778,7 +5799,7 @@
+             if state_cache is not None:
+                 return self.send(state_cache,"application/json; charset=utf-8",cached=True)
+             return self.send('Состояние ещё загружается'.encode(),"text/plain; charset=utf-8",503)
+-        return self.send(HTML.encode(),"text/html; charset=utf-8")
++        return self.send(HTML.replace("__NOVA_VERSION__",NOVA_VERSION).replace("__NOVA_BUILD__",NOVA_BUILD).encode(),"text/html; charset=utf-8")
+ 
+     def do_POST(self):
+         global running, error, busy, clock_ref, council_pending, brain_retry_at, state_cache_at, last_turn_at, migration_pending
+@@ -5964,7 +5985,7 @@
+ 
+         threading.Thread(target=loop, daemon=True,name='World-loop').start()
+         url = "http://127.0.0.1:8160"
+-        print("NOVA 0.62 • " + url, flush=True)
++        print(NOVA_BUILD_LABEL+" • "+url, flush=True)
+         if shutil.which("termux-open-url"):
+             try:
+                 subprocess.Popen(["termux-open-url", url])
