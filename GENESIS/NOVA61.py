@@ -1142,18 +1142,20 @@ def family_options61():
             if block:
                 detail='Переселение отложено · '+block
             else:
-                target=max((h for h in homes if room[h]>=needed),
-                           key=lambda h:(room[h]-free[h],free[h]))
-                # Never leave unrelated children behind without a resident adult.
+                # A home that relies on these adults is itself a possible destination.
                 moving={r['id'] for r in group}
-                for h in {p.get('home'),q.get('home')} - {None,target}:
+                required=set()
+                for h in {p.get('home'),q.get('home')} - {None}:
                     left=[r for r in people if r.get('home')==h and r['id'] not in moving]
                     if left and all(r['age']<16 for r in left):
-                        target=None
-                        detail=f'В доме №{h+1} дети останутся одни · дождаться взрослого в доме'
-                        break
-                else:
+                        required.add(h)
+                safe=[h for h in homes if room[h]>=needed and required <= {h}]
+                if safe:
+                    target=max(safe,key=lambda h:(room[h]-free[h],free[h]))
                     detail=f'Переезд всей семьи в дом №{target+1} · с ребёнком нужно {needed} мест'
+                else:
+                    where='В обоих домах' if len(required)>1 else f'В доме №{min(required)+1}'
+                    detail=where+' дети останутся одни · дождаться ещё одного взрослого'
         yield group,target,names+' · '+detail
 
 def settle_family61():
@@ -1379,13 +1381,32 @@ def assign_homes(*, housing_waitlist=(), completed_homes=()):
         return None
 
     households.sort(key=lambda group:(-sum(r['age']<16 for r in group),-len(group),group[0]['id']))
+    # A routine pass must not undo a safety veto by joining split parents
+    # elsewhere. Leave new construction and invalid layouts to normal allocation.
+    protected=set()
+    sole_adults=set()
+    if not can_extend() and not completed_homes:
+        protected={old[c['id']] for c in kids if c['id'] not in assigned} - {None}
+        for h in protected:
+            residents=[r['id'] for r in aa if old[r['id']]==h]
+            if len(residents)==1: sole_adults.add(residents[0])
     unplaced=[]
     for group in households:
         h=prior_home(group)
         if h is not None and housing_slots(used[h])+housing_slots(group)<=capacity(h) and (not pending(group) or occupied[h]<capacity(h)):
             place(group,h)
+        elif (sole_adults and any(r['id'] in sole_adults for r in group)
+              and all(i is not None and occupied[i]<=capacity(i) for i in (old[r['id']] for r in group))):
+            for r in group: place([r],old[r['id']])
         else:
             unplaced.append(group)
+    # Children without a resident parent are outside the groups above. Keep
+    # their existing supervised beds before ranking vacancies for other families.
+    for child in kids:
+        h=old[child['id']]
+        if (child['id'] not in assigned and h in protected and occupied[h]<=capacity(h)
+                and any(r['age']>=16 for r in used[h])):
+            place([child],h)
     # Complete households before individual fallbacks. Try to leave a nursery
     # bed for a waitlisted family, but never create fictitious capacity.
     unplaced.sort(key=lambda group:not pending(group))
