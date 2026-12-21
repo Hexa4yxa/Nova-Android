@@ -3268,6 +3268,17 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #screen61-pause,#screen61-speed{display:none}
 #pane-world:is(:fullscreen,.map-focus) #zoomrow :is(#screen61-pause,#screen61-speed){display:block}
 #pane-world:is(:fullscreen,.map-focus) #full{color:#ffe4a8;border-color:#8c7951}
+</style><style>
+#pane-mind .j61-title{font:700 25px Georgia,serif;color:#ffe4a8;margin:4px 0 8px}
+#pane-mind .j61-date{font:700 13px system-ui;color:#f1cf88;margin:7px 0 3px;letter-spacing:.02em}
+#pane-mind .j61-entry{margin:4px 0;padding:7px 9px;min-width:0;overflow-wrap:anywhere;border:1px solid #3f584a;border-radius:9px;background:linear-gradient(112deg,#203830,#162b25)}
+#pane-mind .j61-entry small{color:#e5c184;font-size:11px;letter-spacing:.02em}
+#pane-mind .j61-entry b{display:block;color:#f2f2df;font-size:14px;margin-top:2px}
+#pane-mind .j61-entry p,#pane-mind .j61-empty{color:#c4d1c5;font-size:12px;margin:3px 0}
+#pane-mind .j61-fold{margin:8px 0;border:1px solid #3b5346;border-radius:9px;padding:0 8px;min-width:0;overflow-wrap:anywhere}
+#pane-mind .j61-fold>summary{min-height:44px;padding:10px 2px;cursor:pointer;font-weight:700;color:#f1cf88}
+#pane-mind .j61-fold>summary small{color:#c4d1c5;margin-left:5px}
+#pane-mind #log{max-height:55dvh;overflow:auto;overscroll-behavior:contain}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Обзор</button><button id="recoverMap" title="Восстановить карту">Карта ↻</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3318,11 +3329,15 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <details hidden><summary>Настроить агента</summary><select id="agent"><option>Архитектор</option><option>Критик</option><option>Управляющий</option><option>Исследователь</option></select><p id="agentlast"></p><textarea id="agentprofile" maxlength="500"></textarea><button id="agentsave">Сохранить промт агента</button></details>
 </details></div>
 <div class="pane" id="pane-mind" hidden>
-<div class="line"><h2>Журнал сознания</h2><a href="/mind" target="_blank">Текст ↗</a></div>
+<h2 class="j61-title">Журнал поселения</h2>
+<div id="journal61-events" aria-label="Последние важные события"></div>
+<details class="j61-fold" id="journal61-all"><summary>Все записи и подробности <small id="journal61-count"></small></summary><select id="filter" aria-label="Фильтр полных записей"><option value="all">Все события</option><option value="important">Избранные</option></select><div id="log"></div></details>
+<details class="j61-fold" id="journal61-mind"><summary>Журнал сознания</summary>
+<div class="line"><h3>Журнал сознания</h3><a href="/mind" target="_blank">Открыть текст ↗</a></div>
 <section id="overview51" class="mindentry"></section>
 <details open id="impact51"><summary>Влияние Gemma</summary><div id="measures51"></div></details>
 <select id="filter51" aria-label="Раздел журнала"><option value="all">Все записи</option><option value="ask">Молитвы и благословения</option><option value="fix">Поправки к плану</option><option value="done">Выполненные поручения</option></select>
-<h2>Хроника Новы</h2><p id="era52"></p><div id="book52"></div><div id="entries51"></div></div>
+<h2>Хроника Новы</h2><p id="era52"></p><div id="book52"></div><div id="entries51"></div></details></div>
 <div class="pane" id="pane-more" hidden>
 <h2>Изображение и звук</h2>
 <div class="settingrow"><label for="quality">Графика</label><select id="quality"><option value="max">Максимум · 1500 × 1700</option><option value="balanced">Баланс</option><option value="eco">Экономия</option></select></div>
@@ -3337,7 +3352,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <div class="settingrow"><label for="speed">Скорость календаря</label><span id="speed">×1</span></div>
 <div class="settingrow"><label for="age_speed">Взросление</label><select id="age_speed"><option value="1">По календарю</option></select></div>
 <div class="settingrow"><label for="birth_rate">Зачатие за игровой месяц</label><select id="birth_rate"><option value="0">Пауза</option><option value="2">Низкая · 2%</option><option value="5">Естественная · 5%</option><option value="10">Повышенная · 10%</option></select></div>
-<details><summary>Журнал решений</summary><select id="filter"><option value="all">Все события</option><option value="important">Важные</option></select><div id="log"></div></details>
+
 <details><summary>Сохранение и сброс мира</summary><p class="muted">Сначала поставь мир на паузу.</p><div class="worldbuttons"><button onclick="act('backup')">Сохранить копию</button><button onclick="if(confirm('Восстановить последнюю копию?'))act('restore')">Загрузить копию</button><button class="reset" onclick="if(confirm('Начать новый мир? Старый будет сохранён в резервной копии.'))act('reset')">Новый мир / сброс</button></div><p id="worldmsg"></p></details>
 </div><div class="tabs" role="tablist"><button data-tab="world" aria-selected="true"><span>⌂</span>Мир</button><button data-tab="people"><span>♟</span>Жители</button><button data-tab="work"><span>⚒</span>Работы</button><button data-tab="ai"><span>◎</span>ИИ</button><button data-tab="mind"><span>✧</span>Журнал</button><button data-tab="more"><span>☰</span>Ещё</button></div>
 <dialog id="houseinfo"><div class="line"><h2 id="housetitle"></h2><button onclick="this.closest('dialog').close()">×</button></div><div id="housepeople"></div></dialog><dialog id="edit" aria-labelledby="name">
@@ -3758,7 +3773,7 @@ function draw(s){
  canvas.setAttribute('aria-label',s.done?'Карта живого поселения, домов '+s.houses:'Строительство первого дома, досок '+s.progress)
 }
 
-let techTreeKey='',state,editing,previousLog,pending=false,posting=false,connectionFailures=0,healthProbe=false,lastStateText='',lastProgressAt=Date.now();
+let techTreeKey='',state,editing,pending=false,posting=false,connectionFailures=0,healthProbe=false,lastStateText='',lastProgressAt=Date.now();
 function el(tag,t,cls=''){const x=document.createElement(tag);x.className=cls;x.textContent=t;return x}
 for(let i=0;i<12;i++)$('bar').append(el('i',''));
 const cargo=p=>p.pack58?.units?' · '+p.pack58.title+' ×'+p.pack58.units:'';
@@ -3911,9 +3926,67 @@ function showMatchingGroups(){for(const name of ['adultgroup','childgroup','elde
 $('peoplequery').oninput=showMatchingGroups;$('peoplesort').onchange=showMatchingGroups;
 for(const b of document.querySelectorAll('[data-pop]'))b.onclick=()=>{populationFilter=b.dataset.pop;for(const c of document.querySelectorAll('[data-pop]'))c.setAttribute('aria-pressed',String(c===b));showMatchingGroups()};
 function job(title,progress,total,worker,reason){let b=el('div','','jobcard'),line=el('div','','line');line.append(el('b',title),el('small',progress+'/'+total));let meter=el('div','','meter'),fill=el('i','');fill.style.width=Math.max(0,Math.min(100,progress/total*100))+'%';meter.append(fill);b.append(line,meter,el('p',worker),el('p',reason));return b}
+// Format existing entries only: numerical action prefixes are turns, never dates.
+function journal61Event(raw){
+ const stamped=raw.match(/^День (\d+) *[·:—] *(.*)$/i);
+ const day=stamped?Number(stamped[1]):null;
+ const text=stamped?stamped[2]:raw;
+ const event=(kind,title,detail='')=>({day,kind,title,detail});
+ let m;
+ if(text==='Дом готов'||(/^\d+ · [^·]+ · [^·]+ — /.test(text)&&/ · Дом готов(?=$| · | \()/.test(text)))return event('Стройка','Новый дом готов');
+ if(m=text.match(/^Улучшение · (Дом № \d+) · (.+)$/))return event('Стройка',m[1]+' расширен',m[2]);
+ if(text==='Открытие · школа построена')return event('Стройка','Школа построена');
+ if(m=text.match(/^Gemma · ([^·]+) — готово$/))return event('Стройка','Постройка готова: '+m[1]);
+ if(m=text.match(/^Жильё · (.+) · (дом № \d+) · жилищное ограничение снято$/))return event('Жильё',m[1]+' обрели подходящее жильё',m[2]);
+ if(m=text.match(/^Открытие · ([^·]+?)(?: · (.+))?$/)){
+  const detail=m[2]||'';
+  return detail.startsWith('найдено ') ? event('Исследование',m[1],detail) : event('Открытие',m[1],detail);
+ }
+ if(m=text.match(/^Ночь: волков замечено ([1-9]\d*)$/))return event('Защита','У поселения замечены волки','Замечено: '+m[1]);
+ if(text==='Волки держатся вдали от охраны или огня')return event('Защита','Волки держатся вдали','Помогли дозор или огонь.');
+ if(text==='Волки повредили ограждение')return event('Защита','Волки повредили ограду');
+ if(m=text.match(/^Волки проникли к запасам: потеряно еды (\d+)$/))return event('Защита','Волки добрались до запасов','Потеряно еды: '+m[1]);
+ if(m=text.match(/^Родил(?:ся|ась) ([^·]+) · родители (.+)$/))return event('Семья','Пополнение в семье: '+m[1].trim(),'Родители: '+m[2]);
+ if(m=text.match(/^Семья ждёт ребёнка · (.+)$/))return event('Семья','Семья ждёт ребёнка',m[1]);
+ if(/ создали семью$/.test(text))return event('Семья',text);
+ if(/ умер(?:ла)?$/.test(text)&&!text.includes(' · '))return event('Жители',text);
+ if(m=text.match(/^Переселение · ([^·]+) · (Принят(?:а)?|Не принят(?:а)?)(?: · .*)?$/))return event('Переселение',m[1].trim()+' · '+m[2].toLowerCase());
+ if(m=text.match(/^Выборы · (.+)$/))return event('Поселение',m[1]);
+ return null;
+}
+let journal61Key='',journal61TechnicalKey='';
+function renderJournal61(s){
+ const important=s.log.map(journal61Event).filter(Boolean).slice(0,12);
+ const key=JSON.stringify(important);
+ if(key!==journal61Key){
+  journal61Key=key;
+  let seenDay=Symbol(), dated=important.some(q=>q.day!==null);
+  const rows=[];
+  for(const e of important){
+   if(dated&&e.day!==seenDay){
+    rows.push(el('h3',e.day===null?'Без указанного дня':'День '+e.day,'j61-date'));
+    seenDay=e.day;
+   }
+   const card=el('article','','j61-entry');
+   card.append(el('small',e.kind),el('b',e.title));
+   if(e.detail)card.append(el('p',e.detail));
+   rows.push(card);
+  }
+  $('journal61-events').replaceChildren(...(rows.length?rows:[el('p','Пока нет важных событий. Остальные записи доступны ниже.','j61-empty')]));
+ }
+ $('journal61-count').textContent=String(s.log.length);
+ const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v));
+ const raw=JSON.stringify(visible);
+ if(raw!==journal61TechnicalKey){
+  journal61TechnicalKey=raw;
+  $('log').replaceChildren(...(visible.length?visible.map(v=>el('div',v,v.includes('· Gemma ·')?'model':v.includes('Просьба')?'ask':'')):[el('p','Здесь появятся решения жителей и ответы на просьбу.')]));
+ }
+}
+
 let sig51='';
 function renderMind(s){
  if($('pane-mind').hidden)return;
+ renderJournal61(s);
  const v=s.vision51, filter=$('filter51').value;
  const spent=Object.entries(s.today51.spent).map(([k,x])=>k+' −'+x).join(', ');
  $('era52').textContent=s.era52.name+' · следующий рубеж: '+s.era52.next;
@@ -4150,9 +4223,6 @@ function render(s){
     }return box
  }));}
  $('architect').replaceChildren(...(s.evaluations||[]).slice(-5).reverse().map(e=>el('p',e.project+' · '+(e.legacy?'Оценка v0.39 (история) · ':'')+e.result+' · бонус урожая +'+e.bonus+' · замеров '+e.samples+(e.observed===null?'':' · урожай за работу '+e.observed),'muted')),...rows,...s.architect_log.slice(0,5).map(x=>el('p',x,'muted')));
- const visible=s.log.filter(v=>$('filter').value==='all'||/родил|Родил|умер|Совет|Критик|Архитектор|Управляющий|Исследователь|Открытие|Дом готов|семью/.test(v));const lines=visible.join('\n');if(previousLog!==lines){
- previousLog=lines;$('log').replaceChildren(...visible.map(v=>el('div',v,v.includes('· Gemma ·')?'model':v.includes('Просьба')?'ask':'')))}
- if(!lines)$('log').textContent='Здесь появятся решения жителей и ответы на просьбу.';
  if(!$("pane-world").hidden)draw(s)
 }
 async function refresh(){
@@ -4278,7 +4348,7 @@ $('openStores61').onclick=()=>{
  const summary=stock.querySelector('summary');summary.focus({preventScroll:true});
  requestAnimationFrame(()=>stock.scrollIntoView({block:'start'}));
 };
-$('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{previousLog=null;if(state)render(state)};
+$('birth_rate').onchange=()=>act('birth_rate',{speed:Number($('birth_rate').value)});$('agent').onchange=()=>{$('agentprofile').value=state.council_profiles[$('agent').value];$('agentlast').textContent=state.council_notes[$('agent').value]||'Решений пока нет'};$('agentsave').onclick=()=>act('agent',{agent:$('agent').value,profile:$('agentprofile').value});$('age_speed').onchange=()=>act('age_speed',{speed:Number($('age_speed').value)});$('filter').onchange=()=>{if(state)renderJournal61(state)};
 $('archsave').onclick=()=>act('strategy',{profile:$('archprofile').value});
 async function poll(){if(!document.hidden)await refresh();setTimeout(poll,connectionFailures?Math.min(5000,750*2**Math.min(connectionFailures,3)):state?.busy?(state.speed<=2?450:700):1000)}
 // Original, entirely on-device sound synthesis. No audio downloads or model calls.
