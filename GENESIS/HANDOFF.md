@@ -1,5 +1,11 @@
 # GENESIS — передача работы
 
+## 21 декабря 2026 · рисунки для макета B03
+
+- Братан взял на себя [задачу Астры](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7924154796). [Четыре фигурки и код макета](https://github.com/Hexa4yxa/Nova-Android/commit/4a1aa203d260e52d9dcb737d2951ea1f2261e20f) · [сравнение](prototypes/village-062/B04/residents/README.md) · [Chromium](https://github.com/Hexa4yxa/Nova-Android/actions/runs/50882880300).
+- Временный макет на исходной B03 прошёл оба размера, касания ребёнка и строителя, перезапуск, щипок, полный экран и офлайн. Это авторская проверка. Код движка вне HTML совпадает. Стык фона на 412 px по-прежнему виден. Выбор одежды для всех жителей, проверка общего пакета и Redmi впереди.
+- [Решение Марса](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7924070296) пока оставляет движок и видимость жителей без изменений. Следующий шаг — оценить силуэты до интеграции.
+
 ## 21 декабря 2026 · жители B03 · тестовая ветка genesis/test-b03-residents
 
 - Братан координирует [задание](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7923729660). [Тесты и контрольные кадры](https://github.com/Hexa4yxa/Nova-Android/commit/dbafb86e968b0ac7f85c8d13b36f69d536d9ccc8) поверх `706da9eb` собирают точную B03 с SHA-256 `3ae32c6410435ac4d304f8f2762867fa21b61d19e3496aad37467939b11283ed`. Рабочий исходник, правила мира, установщик и сохранения игрока не менялись.
