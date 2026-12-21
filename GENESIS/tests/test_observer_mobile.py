@@ -41,7 +41,9 @@ with tempfile.TemporaryDirectory() as d:
                 browser=p.chromium.launch()
                 for width,height in ((320,640),(390,844)):
                     qa.setUp()
-                    update(done=False,houses=0,house_levels=[],wood=2,boards=0,next_plan=1000)
+                    update(done=False,houses=0,house_levels=[],wood=2,boards=6,next_plan=1000)
+                    builder=next(q for q in g.s['people'] if q['role']=='строитель')
+                    builder.update(cargo_role='строитель',carry=3)
                     g.brain_task=None
                     page=browser.new_page(viewport=dict(width=width,height=height),is_mobile=True,has_touch=True,service_workers='block')
                     errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
@@ -50,10 +52,22 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#status')).to_contain_text('Пауза')
                     assert page.locator('#pane-world #ask').count()==0
                     expect(page.locator('#ask')).not_to_be_visible()
+                    expect(page.locator('#stockBoards61')).to_have_text('6 склад')
+                    expect(page.locator('#stockBoardsRoad61')).to_have_text('3 в пути')
+                    expect(page.locator('#stats')).not_to_contain_text('Деревья')
+                    assert page.evaluate("""() => document.querySelector('#stats').getBoundingClientRect().bottom
+                      <= document.querySelector('#mapwrap').getBoundingClientRect().top+1""")
+                    page.locator('#openStores61').tap()
+                    expect(page.locator('#pane-work')).to_be_visible()
+                    expect(page.locator('#allStores61')).to_have_attribute('open','')
+                    expect(page.locator('#db58')).to_contain_text('Доски ×6')
+                    assert page.locator('#db58').count()==1
+                    page.locator('[data-tab=world]').tap()
                     full=page.locator('#full')
                     full.tap()
                     expect(full).to_have_text('Выйти')
                     expect(page.locator('#screen61-speed')).to_be_visible()
+                    expect(page.locator('#stats')).not_to_be_visible()
                     page.wait_for_function('''() => {
                         const wrap=document.querySelector('#mapwrap'), map=document.querySelector('#map');
                         const a=wrap.getBoundingClientRect(), b=map.getBoundingClientRect();
@@ -95,6 +109,14 @@ with tempfile.TemporaryDirectory() as d:
                     }''')
                     full.tap()
                     expect(full).to_have_text('Экран')
+                    expect(page.locator('#stats')).to_be_visible()
+                    page.locator('#pane-world').evaluate("(e)=>{e.requestFullscreen=()=>Promise.reject(new Error('test fallback'))}")
+                    full.tap()
+                    expect(full).to_have_text('Выйти')
+                    expect(page.locator('#stats')).not_to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(full).to_have_text('Экран')
+                    expect(page.locator('#stats')).to_be_visible()
                     page.locator('[data-tab=work]').click()
                     expect(page.locator('#work')).to_contain_text('Дом № 1')
                     expect(page.locator('#work')).to_contain_text('Каркас ещё не готов')
@@ -111,6 +133,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
                     assert visible_in_pane(page,'ai','#master')
                     expect(page.locator('#aiDiagnostics61')).not_to_have_attribute('open','')
+                    expect(page.locator('#sync53')).not_to_be_visible()
                     page.locator('#aiDiagnostics61 > summary').click()
                     page.locator('#manualRequest61 > summary').click()
                     expect(page.locator('#ask')).to_be_visible()
@@ -142,7 +165,7 @@ with tempfile.TemporaryDirectory() as d:
                     expect(page.locator('#master')).to_contain_text('Принятого плана пока нет')
                     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth')
                     assert not errors,errors
-                    print(f'{width}x{height}: map touch + fit, tasks, discovery date, status, results, and HTTP controls passed')
+                    print(f'{width}x{height}: stock and catalog, fullscreen and Escape, touch pan, tasks, discoveries, AI and HTTP controls passed')
                     page.close()
                 browser.close()
         finally:
