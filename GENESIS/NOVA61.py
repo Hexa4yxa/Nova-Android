@@ -3360,7 +3360,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 .workai61 .waHead61 h2{font:600 23px Georgia,serif;color:#f7e9cb;margin:3px 0 5px!important}
 .workai61 .waCard61,.workai61#pane-ai #master{border:1px solid #486355;border-radius:12px;background:#1b342b;padding:10px 12px;margin:0 0 7px}
 .workai61 .waCard61 b{color:#efd09a}.workai61 .waCard61 p,.workai61 .waLine61 p{margin:3px 0;font-size:13px;color:#d1dfd3}
-.workai61 #master .waResult61{padding:7px 9px;margin:8px 0;border-left:2px solid #8fbba1;background:#172e26;color:#c2e5cf}
+.workai61 #aiNow61 #master{background:transparent;border:0;padding:7px 0 0;margin:6px 0 0;border-top:1px solid #486355;color:#ffe4aa}.workai61 #aiNow61 #master p{margin-top:4px}.workai61 #aiDiagnostics61 .aiTools61{color:#efd09a;font-size:14px;margin:9px 0 3px}.workai61 #master .waResult61{padding:7px 9px;margin:8px 0;border-left:2px solid #8fbba1;background:#172e26;color:#c2e5cf}
 .workai61 .waMeta61{color:#b7ccbf;font-size:12px}.workai61 .waFold61{border:1px solid #3a584a;border-radius:10px;padding:7px 9px;margin:7px 0;background:#162a24}
 .workai61 .waFold61 > summary{min-height:33px;cursor:pointer;list-style:none;justify-content:flex-start;gap:7px;font-weight:650}
 .workai61 .waFold61 > summary::-webkit-details-marker{display:none}.workai61 .waFold61 > summary > span{flex:1}
@@ -3429,8 +3429,8 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #observer60 #milestone61-steps .mileDone61{color:#b3dec0}#observer60 #milestone61-steps .mileTodo61{color:#f1cf88}
 </style><style>
 #pane-people #peoplefilters{gap:2px;padding-top:2px}
-#pane-people #residentfilters61>summary{font-size:12px;min-height:35px;padding:5px 8px}
-#pane-people #residentfilters61{margin:0 0 3px}
+#pane-people #residentfilters61>summary{font-size:12px;min-height:44px;padding:5px 8px;cursor:pointer}
+#pane-people #residentfilters61{margin:0 0 2px;border:1px solid #304a40;border-radius:8px;padding:0 7px}#pane-people #residentHousing61{font-size:12px;color:#bfd1c4;margin:4px 2px}#pane-people #people.residentgroup{margin:0}#pane-people .residentaction61{display:flex;align-items:baseline;gap:4px}#pane-people .residentaction61 .plan{flex:1;min-width:0}#pane-people .residentaction61 .residentblock61{max-width:44%;flex:none}
 #pane-people .residentgroup .person{display:block;min-height:44px;padding:3px 7px;margin:2px 0;border-radius:7px}
 #pane-people .personbody{display:block;min-width:0}
 #pane-people .residentline61{display:flex;min-width:0;align-items:baseline;gap:6px}
@@ -3439,6 +3439,10 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 #pane-people .residentline61 small{flex:1 1 42%;text-align:right;color:#bfd1c4;font-size:11px}
 #pane-people .personbody .plan,#pane-people .residentblock61{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.18;margin:0}
 #pane-people .residentblock61{color:#f1cf88;font-size:11px}
+</style><style>
+/* Keep ordinary map width full; when height is tight, swipe to see the edges. */
+#pane-world:not(:fullscreen):not(.map-focus) #mapwrap{overscroll-behavior:auto}
+#pane-world #mapwrap,#pane-world #map{touch-action:pan-x pan-y}
 </style></head>
 <body><main><div id="appbar"><header><h1><span>NOVA</span>Живой мир</h1><div id="version">v0.61</div></header><p id="status" role="status">Загружаю мир…</p><p id="err" role="alert"></p><nav id="playbar" aria-label="Управление симуляцией"><button id="start">Запустить</button><button id="stop">Пауза</button><button id="step">+1 ч</button><select id="quick_speed" aria-label="Скорость мира"><option value="0">Авто</option><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="5">×5</option><option value="10">×10</option></select></nav></div>
 <div class="pane" id="pane-world"><section><div id="screen61-bar"><span id="screen61-time"></span><span id="screen61-world"></span></div><div id="mapwrap"><canvas id="map" width="1200" height="1360" role="img" aria-label="Карта поселения"></canvas></div><div id="zoomrow"><button id="minus">−</button><button id="plus">+</button><button id="resetzoom">Сброс вида</button><button id="full">Экран</button><button id="screen61-pause" type="button">Пуск</button><select id="screen61-speed" aria-label="Скорость мира на карте"></select><button id="soundquick" aria-label="Включить или выключить звук">🔊 Звук</button></div><small>Нажми на жителя, чтобы открыть карточку.</small>
@@ -3453,15 +3457,15 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <div class="pane" id="pane-people" hidden>
 <div class="line"><h2>Жители</h2><small id="population_summary"></small></div>
 <div id="peoplefilters"><div class="people-search"><input id="peoplequery" type="search" autocomplete="off" placeholder="Имя или профессия" aria-label="Поиск жителей"><select id="peoplestatus" aria-label="Статус жителей"><option value="all">Любой статус</option><option value="blocked">Нужны материалы</option></select></div>
-<details id="residentfilters61"><summary>Возраст и сортировка</summary><div class="settingrow"><label for="peoplesort">Сортировка</label><select id="peoplesort" aria-label="Сортировка жителей"><option value="default">По списку</option><option value="name">По имени</option><option value="age">По возрасту</option><option value="health">По здоровью</option><option value="role">По профессии</option></select></div>
+<p id="peoplefound" aria-live="polite"></p></div>
+<details id="residentfilters61"><summary>Семьи и поколения</summary><p id="residentHousing61"></p><div class="settingrow"><label for="peoplesort">Сортировка</label><select id="peoplesort" aria-label="Сортировка жителей"><option value="default">По списку</option><option value="name">По имени</option><option value="age">По возрасту</option><option value="health">По здоровью</option><option value="role">По профессии</option></select></div>
 <div class="agefilters" role="group" aria-label="Возраст жителей"><button data-pop="all" aria-pressed="true">Все <span id="countall">0</span></button><button data-pop="adult" aria-pressed="false">16–64 <span id="countadult">0</span></button><button data-pop="child" aria-pressed="false">Дети <span id="countchild">0</span></button><button data-pop="elder" aria-pressed="false">65+ <span id="countelder">0</span></button></div>
-</details><p id="peoplefound" aria-live="polite"></p></div>
-<div id="peopleempty" hidden>Нет жителей по этому фильтру.</div>
-<details class="group residentgroup" id="adultgroup" open><summary id="adultcount">Взрослые</summary><div id="people"></div></details>
-<details class="group residentgroup" id="childgroup" open><summary id="childcount">Дети и ученики</summary><div id="children"></div></details>
-<details class="group residentgroup" id="eldergroup" open><summary id="eldercount">Старшие 65+</summary><div id="elders"></div></details>
 <details class="group" id="familygroup"><summary id="familycount">Семьи и связи</summary><div id="familytree"></div></details>
-<details class="group" id="memorial58"><summary id="memtitle58">Память поселения</summary><div id="dead58"></div></details><details class="group" id="generationgroup"><summary>Поколения и рождаемость</summary><p id="population_reason"></p><div id="families59"></div></details>
+<details class="group" id="generationgroup"><summary>Рождаемость и условия для семьи</summary><p id="population_reason"></p><div id="families59"></div><div class="settingrow"><label for="birth_rate">Зачатие за игровой месяц</label><select id="birth_rate"><option value="0">Пауза</option><option value="2">Низкая · 2%</option><option value="5">Естественная · 5%</option><option value="10">Повышенная · 10%</option></select></div></details>
+<details class="group" id="memorial58"><summary id="memtitle58">Память поселения</summary><div id="dead58"></div></details>
+</details>
+<div id="peopleempty" hidden>Нет жителей по этому фильтру.</div>
+<div class="residentgroup" id="people"></div>
 </div><div class="pane workai61" id="pane-work" hidden>
 <div class="waHead61"><small>ПОСЕЛЕНИЕ</small><h2>Работы сейчас</h2></div>
 <div id="work"></div>
@@ -3473,14 +3477,15 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <details class="waFold61"><summary><span>Общество и обучение</span></summary><div id="society"></div></details></div>
 <div class="pane workai61" id="pane-ai" hidden>
 <div class="waHead61"><small>ВНУТРЕННИЙ ГОЛОС</small><h2>Gemma</h2></div>
-<section class="waCard61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="aiClock61" hidden></small></section>
-<section id="master" aria-label="Решение Gemma"></section>
+<section class="waCard61" id="aiNow61"><b id="aiActivity61">Проверяется связь</b><p id="gemmastatus" role="status">Проверяю сервер…</p><small id="aiClock61" hidden></small><div id="master" aria-label="Решение Gemma"></div></section>
+<details class="waFold61" id="aiDiagnostics61"><summary><span>Подробности и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
+<details id="planDetails61" hidden><summary>Подробности плана</summary><div id="planDetailsBody61"></div></details>
 <details class="waFold61"><summary><span>Поручения и действия жителей</span></summary><p id="cycleinfo"></p><div id="roster"></div></details>
 <details class="waFold61"><summary><span>Дела поселения</span></summary><div id="goalcard"><p id="goal"></p><p id="civic"></p></div></details>
 <details class="waFold61"><summary><span>Цели и дневник правителя</span></summary><div id="diary49"></div></details>
 <details class="waFold61"><summary><span>Дерево технологий</span></summary><div id="technologies"></div></details>
 <details class="waFold61"><summary><span>История проектов и решений</span></summary><div id="architect"></div></details>
-<details class="waFold61" id="aiDiagnostics61"><summary><span>Диагностика и настройки</span><small id="testBadge61" hidden>Идёт тест</small></summary>
+<h3 class="aiTools61">Диагностика</h3>
 <p id="cdiag"></p><small id="sync53"></small><small id="probe61"></small><small id="origin53"></small><details id="manualRequest61"><summary>Ручная просьба для первого дома</summary><button id="ask">Попросить распилить брёвна</button><p id="reply" aria-live="polite"></p></details>
 <div class="waButtons61"><button id="gemmatoggle">Временно только правила</button><button onclick="act('gemma_probe')">Проверить генерацию</button><button onclick="if(confirm('Запросить новый план?'))act('council_reset')">Запросить новый план</button></div>
 <details><summary>Тесты в отдельном мире</summary><small>На паузе проверяй копию поселения. Основной мир не изменится.</small><div class="waButtons61"><button id="test54" onclick="act('lab54')">Тест Gemma · 4 жителя</button><button id="suite60" onclick="act('suite60')">Проверить движок</button><button id="copy60" onclick="act('copy60')">Gemma · моё поселение</button></div><p id="out54" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><a href="/test" target="_blank">Открыть результат теста</a> · <a href="/test" download="NOVA_TEST60.txt">Скачать результат</a></details>
@@ -3513,7 +3518,7 @@ h1{font-size:19px}h1 span{font-size:11px;letter-spacing:1.5px;margin-right:5px}
 <h2>Настройки</h2>
 <div class="settingrow"><label for="speed">Скорость календаря</label><span id="speed">×1</span></div>
 <div class="settingrow"><label for="age_speed">Взросление</label><select id="age_speed"><option value="1">По календарю</option></select></div>
-<div class="settingrow"><label for="birth_rate">Зачатие за игровой месяц</label><select id="birth_rate"><option value="0">Пауза</option><option value="2">Низкая · 2%</option><option value="5">Естественная · 5%</option><option value="10">Повышенная · 10%</option></select></div>
+
 
 <details><summary>Сохранение и сброс мира</summary><p class="muted">Сначала поставь мир на паузу.</p><div class="worldbuttons"><button onclick="act('backup')">Сохранить копию</button><button onclick="if(confirm('Восстановить последнюю копию?'))act('restore')">Загрузить копию</button><button class="reset" onclick="if(confirm('Начать новый мир? Старый будет сохранён в резервной копии.'))act('reset')">Новый мир / сброс</button></div><p id="worldmsg"></p></details>
 </div><div class="tabs" role="tablist"><button data-tab="world" aria-selected="true"><span>⌂</span>Мир</button><button data-tab="people"><span>♟</span>Жители</button><button data-tab="work"><span>⚒</span>Работы</button><button data-tab="ai"><span>◎</span>ИИ</button><button data-tab="mind"><span>✧</span>Журнал</button><button data-tab="more"><span>☰</span>Ещё</button></div>
@@ -4044,18 +4049,20 @@ function residentCard(p,active){
   const line=el('span','','residentline61');
   line.append(el('b',p.name),el('small',role));
   const body=el('span','','personbody');
-  body.append(line,el('span',f.label+': '+f.action,'plan'));
-  if(f.blocker)body.append(el('small','Помеха работе: '+f.blocker,'residentblock61'));
+  const action=el('span','','residentaction61');
+  action.append(el('span',f.label+': '+f.action,'plan'));
+  if(f.waiting){
+   const blocked=el('small',f.blocker,'residentblock61');blocked.title=f.blocker;
+   action.append(blocked);
+  }
+  body.append(line,action);
   card.b.replaceChildren(body);
  }
  return card.b
 }
-function setGroup(s,pp,id,group,caption,activeId){
- const node=$(id),box=$(group),order=pp.map(p=>p.id).join(',');
- box.hidden=pp.length===0;
- $(caption).textContent=({adultcount:'Взрослые 16–64',childcount:'Дети и ученики',eldercount:'Старшие 65+'})[caption]+' · '+pp.length;
+function setResidentList(s,pp,activeId){
+ const node=$('people'),order=pp.map(p=>p.id).join(',');
  const cards=pp.map(p=>residentCard(p,p.id===activeId?s.active:null));
- // Reuse the same nodes on each poll, only reorder when list membership changes.
  if(node.dataset.order!==order){node.replaceChildren(...cards);node.dataset.order=order}
 }
 function familyDirectory(s){
@@ -4078,11 +4085,12 @@ function familyDirectory(s){
 }
 function profiles(s){
  // A new world may reuse numeric IDs. Reset cache if time moves backward.
- if(residentWorldKey!==null&&s.turn<residentWorldKey){residentCards.clear();for(const id of ['people','children','elders']){$(id).dataset.order='';$(id).replaceChildren()}}
+ if(residentWorldKey!==null&&s.turn<residentWorldKey){residentCards.clear();$('people').dataset.order='';$('people').replaceChildren()}
  residentWorldKey=s.turn;
  const pp=s.people,counts={adult:0,child:0,elder:0};pp.forEach(p=>counts[ageGroup(p)]++);
  const liveIds=new Set(pp.map(p=>p.id));for(const id of residentCards.keys())if(!liveIds.has(id))residentCards.delete(id);
- $('population_summary').textContent='Всего '+pp.length+' · домов '+s.houses+' · свободно '+Math.max(0,s.capacity-pp.length);
+ $('population_summary').textContent='Всего '+pp.length;
+ $('residentHousing61').textContent='Домов '+s.houses+' · свободных мест '+Math.max(0,s.capacity-pp.length);
  $('countall').textContent=pp.length;$('countadult').textContent=counts.adult;$('countchild').textContent=counts.child;$('countelder').textContent=counts.elder;
  $('population_reason').textContent=s.demography.explanation+' · Семей репродуктивного возраста: '+s.demography.pairs+' · Возможных пар нового поколения: '+s.demography.future_pairs+' · '+s.demography.reason+' · Шанс '+s.demography.day_rate+'% за день при выполнении условий';
  updateResidentCard(s);
@@ -4095,14 +4103,12 @@ function profiles(s){
    (!byMaterials||residentFacts61(p,p.id===activeId?s.active:null).waiting)&&
    (!term||[p.name,p.role,p.specialty,roleName(p),homeName(p),p.current_order].filter(Boolean).join(' ').toLocaleLowerCase('ru').includes(term))
  ),$('peoplesort').value);
- $('peoplefound').textContent=populationFilter!=='all'||term||byMaterials?'Найдено '+matches.length+' из '+pp.length:'';
+ $('peoplefound').textContent=populationFilter!=='all'||term||byMaterials?'Найдено '+matches.length+' из '+pp.length+(populationFilter!=='all'?' · '+({adult:'16–64',child:'Дети',elder:'65+'}[populationFilter]):''):'';
  $('peopleempty').hidden=matches.length>0;
- for(const [group,id,box,caption] of [['adult','people','adultgroup','adultcount'],['child','children','childgroup','childcount'],['elder','elders','eldergroup','eldercount']]){
-  setGroup(s,matches.filter(p=>ageGroup(p)===group),id,box,caption,activeId);
- }
+ setResidentList(s,matches,activeId);
  familyDirectory(s);
 }
-function showMatchingGroups(){for(const name of ['adultgroup','childgroup','eldergroup'])$(name).open=true;if(state)profiles(state)}
+function showMatchingGroups(){if(state)profiles(state)}
 $('peoplequery').oninput=showMatchingGroups;$('peoplesort').onchange=showMatchingGroups;$('peoplestatus').onchange=showMatchingGroups;
 for(const b of document.querySelectorAll('[data-pop]'))b.onclick=()=>{populationFilter=b.dataset.pop;for(const c of document.querySelectorAll('[data-pop]'))c.setAttribute('aria-pressed',String(c===b));showMatchingGroups()};
 function job(title,progress,total,worker,reason){let b=el('div','','jobcard'),line=el('div','','line');line.append(el('b',title),el('small',progress+'/'+total));let meter=el('div','','meter'),fill=el('i','');fill.style.width=Math.max(0,Math.min(100,progress/total*100))+'%';meter.append(fill);b.append(line,meter,el('p',worker),el('p',reason));return b}
@@ -4307,19 +4313,18 @@ function renderAIPanel61(s){
  const clock=$('aiClock61');clock.hidden=!s.waiting_clock53;clock.textContent=s.waiting_clock53?'Мир ждёт ответа Gemma.':'';
  $('probe61').textContent=g.probe||'';
  if($('gemmastatus').textContent!==statusText)$('gemmastatus').textContent=statusText;
- const box=$('master'),detailsOpen=box.querySelector('details')?.open;
+ const box=$('master'), detail=$('planDetailsBody61');
+ $('planDetails61').hidden=!plan;detail.replaceChildren();
  box.replaceChildren();
  if(plan){
   box.append(el('small',s.live?'ПРИНЯТЫЙ ПЛАН':'ПОСЛЕДНИЙ ПЛАН · НЕ АКТИВЕН','waMeta61'),el('p','№'+plan.id+' · '+plan.focus));
   const summary=Object.entries(plan.effects||{}).filter(([,v])=>v!==0).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(', ');
   box.append(el('p',summary?'Получилось: '+summary:'Подтверждённых изменений пока нет','waResult61'));
-  if(plan.proposed&&plan.proposed!==plan.focus)box.append(el('small','Изначально Gemma предложила: '+plan.proposed));
+  if(plan.proposed&&plan.proposed!==plan.focus)detail.append(el('p','Изначально Gemma предложила: '+plan.proposed));
   if(plan.reason)box.append(el('p','Причина плана · '+plan.reason));
-  if(s.live&&s.queue59.length)box.append(el('p','Дальше · '+s.queue59.join(' → ')));
-  if(plan.guide)box.append(el('p','Наставление · '+plan.guide));
-  const detail=el('details','');detail.open=!!detailsOpen;detail.append(el('summary','Подробности плана'));
+  if(s.live&&s.queue59.length){box.append(el('p','Дальше · '+s.queue59[0]));if(s.queue59.length>1)detail.append(el('p','Очередь · '+s.queue59.join(' → ')));}
+  if(plan.guide)detail.append(el('p','Наставление · '+plan.guide));
   for(const value of [plan.project,plan.site?'Стройка · '+plan.site:'',plan.vision?'Курс · '+plan.vision:'',plan.check?'Проверка · '+plan.check:'',plan.arrival,s.score50,s.sites_text50,plan.fixes?.length?'Поправки правил · '+plan.fixes.join(' / '):'',s.reviews[0]?'Предыдущий план · '+s.reviews[0]:''])if(value)detail.append(el('p',value));
-  box.append(detail);
  }else{
   box.append(el('b','Принятого плана пока нет'),el('p','До первого принятого ответа поселение действует по правилам.'));
  }
@@ -4486,25 +4491,29 @@ function map61Geometry(w,h,focus,overview,z){
  const scale=base*z;
  return [Math.max(1,Math.round(600*scale)),Math.max(1,Math.round(680*scale))];
 }
-function fitMap(){
+function fitMap(anchor=null){
  const wrap=$('mapwrap'),canvas=$('map'),w=wrap.clientWidth,h=wrap.clientHeight;
  if(!w||!h)return;
  const oldW=canvas.offsetWidth,oldH=canvas.offsetHeight;
  const prior=screen61&&!screen61Overview&&oldW&&oldH?
   [(wrap.scrollLeft+w/2)/oldW,(wrap.scrollTop+h/2)/oldH]:null;
- // Keep the original fit/rounding in the ordinary map.
+ // Ordinary zoom starts from width fit, not contain. On short screens
+ // the native viewport scrolls vertically; the art is never stretched.
  let width,height;
  if(screen61)[width,height]=map61Geometry(w,h,true,screen61Overview,screen61Zoom);
  else{
-  const base=Math.min(w,h*600/680);
-  width=Math.max(1,Math.floor(base*zoom));height=Math.max(1,Math.floor(width*680/600));
+  width=Math.max(1,Math.round(w*zoom));height=Math.max(1,Math.round(width*680/600));
  }
  const changed=canvas.style.width!==width+'px'||canvas.style.height!==height+'px';
  if(canvas.style.width!==width+'px')canvas.style.width=width+'px';
  if(canvas.style.height!==height+'px')canvas.style.height=height+'px';
- if(screen61){
+ if(anchor){
+  const r=canvas.getBoundingClientRect();
+  wrap.scrollTo(pinch61Scroll(wrap.scrollLeft,r.left,r.width,anchor.u,anchor.x),
+                pinch61Scroll(wrap.scrollTop,r.top,r.height,anchor.v,anchor.y));
+ }else if(screen61){
   const center=screen61Center||(changed?prior:null);
-  if(screen61Overview)wrap.scrollTo(0,0);
+  if(screen61Overview&&screen61Zoom===1)wrap.scrollTo(0,0);
   else if(center)wrap.scrollTo(Math.max(0,center[0]*width-w/2),Math.max(0,center[1]*height-h/2));
  }
  screen61Center=null;
@@ -4513,7 +4522,53 @@ function requestFit(){if(fitQueued)return;fitQueued=true;requestAnimationFrame((
 function setZoom(v){if(screen61){if(screen61Overview)return;screen61Zoom=Math.max(1,Math.min(3,v))}else zoom=Math.max(1,Math.min(3,v));fitMap()}
 new ResizeObserver(requestFit).observe($('mapwrap'));
 window.addEventListener('resize',requestFit);requestFit();
-$('map').onclick=e=>{const r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*680/r.height;let q=mapPeople.reduce((a,b)=>Math.hypot(b.x-x,b.y-7-y)<Math.hypot(a.x-x,a.y-7-y)?b:a,{x:1e6,y:1e6});if(Math.hypot(q.x-x,q.y-7-y)<18&&q.p){editById(q.p.id);return}let h=homeSlots.findIndex(([a,b],i)=>i<state.houses&&Math.abs(a-x)<43&&y>b-75&&y<b+20);if(h>=0){let pp=state.people.filter(p=>p.home===h);$('housetitle').textContent='Дом '+(h+1)+' · '+pp.length+'/'+(state.house_levels[h]===2?6:4)+' · '+state.house_levels[h]+' эт.';$('housepeople').replaceChildren(...pp.map(p=>el('p',p.name+' · '+p.age+' лет · '+(p.caregiver?'Присмотр за детьми':p.action))));$('houseinfo').showModal()}};
+// Pinching the canvas scrolls its viewport; rendering and hit-test use the
+// same world coordinates and the same canvas bounding rectangle throughout.
+let mapPinch61=null,mapSilentTap61=0;
+function pinch61Point(a,b){
+ return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+         distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+}
+function pinch61Scroll(scroll,canvasStart,scaledLength,mapPoint,finger){
+ return Math.max(0,scroll+canvasStart+scaledLength*mapPoint-finger);
+}
+function pinch61Begin(e){
+ if(mapPinch61||e.touches.length!==2)return;
+ const [a,b]=Array.from(e.touches),point=pinch61Point(a,b);
+ const rect=$('map').getBoundingClientRect();
+ if(point.distance<8||!rect.width||!rect.height)return;
+ const clamp=(v)=>Math.max(0,Math.min(1,v));
+ mapPinch61={ids:[a.identifier,b.identifier],distance:point.distance,
+            zoom:screen61?screen61Zoom:zoom,focus:screen61,overview:screen61Overview,
+            u:clamp((point.x-rect.left)/rect.width),v:clamp((point.y-rect.top)/rect.height)};
+ if(e.cancelable)e.preventDefault();
+}
+function pinch61Move(e){
+ if(!mapPinch61){pinch61Begin(e);return}
+ const pinch=mapPinch61;
+ const [a,b]=pinch.ids.map(id=>Array.from(e.touches).find(t=>t.identifier===id));
+ if(!a||!b)return;
+ if(e.cancelable)e.preventDefault();
+ if(pinch.focus!==screen61||pinch.overview!==screen61Overview){mapPinch61=null;return}
+ const p=pinch61Point(a,b);
+ const next=Math.max(1,Math.min(3,pinch.zoom*p.distance/pinch.distance));
+ if(screen61)screen61Zoom=next;else zoom=next;
+ fitMap({x:p.x,y:p.y,u:pinch.u,v:pinch.v});
+ mapSilentTap61=performance.now()+350;
+}
+function pinch61End(e){
+ if(!mapPinch61)return;
+ if(e.cancelable)e.preventDefault();
+ mapSilentTap61=performance.now()+350;
+ if(e.type==='touchcancel'||mapPinch61.ids.some(id=>!Array.from(e.touches).some(t=>t.identifier===id)))mapPinch61=null;
+}
+const pinchWrap61=$('mapwrap');
+pinchWrap61.addEventListener('touchstart',pinch61Begin,{passive:false});
+pinchWrap61.addEventListener('touchmove',pinch61Move,{passive:false});
+pinchWrap61.addEventListener('touchend',pinch61End,{passive:false});
+pinchWrap61.addEventListener('touchcancel',pinch61End,{passive:false});
+
+$('map').onclick=e=>{if(!state||performance.now()<mapSilentTap61)return;const r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*680/r.height;let q=mapPeople.reduce((a,b)=>Math.hypot(b.x-x,b.y-7-y)<Math.hypot(a.x-x,a.y-7-y)?b:a,{x:1e6,y:1e6});if(Math.hypot(q.x-x,q.y-7-y)<18&&q.p){editById(q.p.id);return}let h=homeSlots.findIndex(([a,b],i)=>i<state.houses&&Math.abs(a-x)<43&&y>b-75&&y<b+20);if(h>=0){let pp=state.people.filter(p=>p.home===h);$('housetitle').textContent='Дом '+(h+1)+' · '+pp.length+'/'+(state.house_levels[h]===2?6:4)+' · '+state.house_levels[h]+' эт.';$('housepeople').replaceChildren(...pp.map(p=>el('p',p.name+' · '+p.age+' лет · '+(p.caregiver?'Присмотр за детьми':p.action))));$('houseinfo').showModal()}};
 function renderScreen61(s){
  if(!screen61)return;
  const stamp=String(Math.floor(s.hour)).padStart(2,'0')+':'+String(Math.floor(s.hour%1*60)).padStart(2,'0');
@@ -4525,6 +4580,7 @@ function renderScreen61(s){
  if(document.activeElement!==$('screen61-speed'))$('screen61-speed').value=String(s.auto51?0:s.speed);
 }
 function screen61Switch(overview){
+ mapPinch61=null;
  screen61Overview=overview;screen61Zoom=1;screen61Center=[.53,.40];
  $('mapwrap').classList.toggle('screen61-overview',overview);
  $('resetzoom').textContent=overview?'К поселению':'Вся карта';
@@ -4535,6 +4591,7 @@ function focusLabel(){
  const pane=$('pane-world'),focus=document.fullscreenElement===pane||pane.classList.contains('map-focus');
  const wrap=$('mapwrap');
  if(focus!==screen61){
+  mapPinch61=null;
   if(focus){screen61Original=[wrap.scrollLeft,wrap.scrollTop];screen61=true;screen61Switch(false)}
   else{
    screen61=false;screen61Overview=false;screen61Center=null;wrap.classList.remove('screen61-overview');
