@@ -1,0 +1,72 @@
+--- a/GENESIS/NOVA62.py
++++ b/GENESIS/NOVA62.py
+@@ -171,6 +171,9 @@
+             return True
+     return False
+ 
++PERSONAL_ADVICE_WAIT62=40.0
++PERSONAL_ADVICE_LATE62='Личный совет отложен: истёк лимит ожидания'
++
+ class GemmaTransport:
+     """A cancellable HTTP request, with at most one generation in flight."""
+     def __init__(self, timeout):
+@@ -179,6 +182,7 @@
+         self._socket = None
+         self._guard = threading.Lock()
+         self._cancelled = False
++        self.advice_deadline62 = None
+ 
+     def cancel(self):
+         with self._guard:
+@@ -205,6 +209,11 @@
+                 wire={k:v for k,v in wire.items() if k!='cache_prompt'}
+                 return self._request(wire)
+         except Exception as exc:
++            if self.advice_deadline62 is not None and time.monotonic()>=self.advice_deadline62:
++                # The strategy already succeeded. A bounded personal delay is
++                # not an outage, and must not overwrite the last generation status.
++                audit_exchange(wire,None,time.monotonic()-self.started,PERSONAL_ADVICE_LATE62)
++                raise TimeoutError(PERSONAL_ADVICE_LATE62) from exc
+             audit_exchange(wire, None, time.monotonic()-self.started, str(exc))
+             with lock:
+                 s['ai_stats']['errors']+=1
+@@ -229,6 +238,8 @@
+                 body=response.read(65537)
+                 if len(body)>65536: raise ValueError('Слишком длинный ответ')
+                 parsed=json.loads(body)
++                if self.advice_deadline62 is not None and time.monotonic()>=self.advice_deadline62:
++                    raise TimeoutError(PERSONAL_ADVICE_LATE62)
+                 # Store actual model exchanges separately from simulated events.
+                 audit_exchange(data, parsed, time.monotonic()-self.started, None)
+                 reply=parsed['choices'][0]['message'].get('content')
+@@ -3203,8 +3214,28 @@
+                     if council_pending is not job: raise ValueError('План отменён')
+                     if calls: s['ai_stats']['requests']+=1
+                     calls+=1
+-                transport.started=time.monotonic()
+-                return transport.request(payload)
++                    transport.started=time.monotonic()
++                    advice_deadline=None
++                    if job['stage']=='Личное наставление':
++                        # Last stage only, on this job's private transport.
++                        # monitor56 aborts the socket at the same deadline.
++                        advice_deadline=min(transport.deadline,transport.started+PERSONAL_ADVICE_WAIT62)
++                        transport.advice_deadline62=transport.deadline=advice_deadline
++                try:
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62)
++                    reply=transport.request(payload)
++                except Exception as exc:
++                    with lock:
++                        if council_pending is not job: raise ValueError('План отменён') from exc
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62) from exc
++                    raise
++                with lock:
++                    if council_pending is not job: raise ValueError('План отменён')
++                    if advice_deadline is not None and time.monotonic()>=advice_deadline:
++                        raise TimeoutError(PERSONAL_ADVICE_LATE62)
++                return reply
+             if job['recover59']:
+                 job['stage']='Восстановление связи'
+                 transport.deadline=time.monotonic()+40
