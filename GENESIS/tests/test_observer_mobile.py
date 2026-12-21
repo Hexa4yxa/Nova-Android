@@ -74,6 +74,17 @@ with tempfile.TemporaryDirectory() as d:
                         page.wait_for_timeout(22)
                     cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
                     page.wait_for_function('(v)=>document.querySelector("#mapwrap").scrollLeft>v+12',arg=before)
+                    # A tap during Chromium's momentum scroll stops the fling instead
+                    # of activating its target. Wait for the native swipe to settle.
+                    page.evaluate("""() => new Promise(resolve=>{
+                      const w=document.querySelector('#mapwrap');
+                      let last=w.scrollLeft, stable=performance.now();
+                      const frame=(now)=>{
+                        if(Math.abs(w.scrollLeft-last)>.25){last=w.scrollLeft;stable=now}
+                        if(now-stable>240)resolve();else requestAnimationFrame(frame);
+                      };
+                      requestAnimationFrame(frame);
+                    })""")
                     if screens:page.screenshot(path=str(screens/f'map-{width}.png'))
                     page.locator('#resetzoom').tap()
                     expect(page.locator('#resetzoom')).to_have_text('К поселению')
