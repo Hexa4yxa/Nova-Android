@@ -1,0 +1,150 @@
+--- a/GENESIS/NOVA62.py
++++ b/GENESIS/NOVA62.py
+@@ -658,6 +658,8 @@
+ def task59():
+     return next(iter(s.get('queue59',[])),'') if director_live() else ''
+ def assign59(plan,steps,roof_offer=None):
++    # A newer accepted plan owns the queue and replaces any prior intent.
++    s.pop('roof_intent62',None)
+     seq=list(dict.fromkeys(x for x in steps if x!='По профессии'))
+     if roof_offer is not None and {'Строить',HOUSE_STEP61}<=set(seq):
+         if seq.index('Строить')<seq.index(HOUSE_STEP61):
+@@ -679,6 +681,11 @@
+             record_step59('Проект жилья уже открыт')
+         elif roof_offer is not None and housing_plan61()!=('third_floor',roof_offer):
+             changed=(third_floor_block62() if third_floor_site61() is not None else '') or 'условия стройки изменились'
++            verdict,detail=roof_retry_status62(roof_offer)
++            if verdict=='wait':
++                now=s['clock_hours']
++                s['roof_intent62']=dict(home=roof_offer,plan=plan['id'],at=now,until=now+ROOF_RETRY_HOURS62,reason=detail)
++                changed=detail+' · решение Gemma сохранено до безопасного хода'
+             # The offered build step followed this roof. Drop it only
+             # when no existing construction can use it independently.
+             if len(seq)>1 and seq[1]=='Строить' and not construction_need() and not s['community_build']:
+@@ -1152,13 +1159,18 @@
+     if h is None: return sum(spaces(x) for x in s['house_levels'])
+     return spaces(s['house_levels'][h])
+ 
+-def third_floor_site61():
++def third_floor_occupancy62():
+     # One site in the existing footprint, only once all four two-floor
+     # homes have reached their real occupancy/reserved-bed limit.
+     if not s['done'] or s['houses']!=4 or s['house_levels']!=[2]*4 or housing_slots(s['people'])!=capacity():
+         return None
+     occupied=[housing_slots(p for p in s['people'] if type(p.get('home')) is int and p['home']==i) for i in range(4)]
+     if occupied!=[capacity(i) for i in range(4)]: return None
++    return occupied
++
++def third_floor_site61():
++    occupied=third_floor_occupancy62()
++    if occupied is None: return None
+     ready={p['home'] for p,q in fertile_pairs() if type(p.get('home')) is int and p['home']==q.get('home')
+            and 0<=p['home']<4 and not birth_block(p,q,ignore_housing=True)}
+     return max(range(4),key=lambda i:(i in ready and occupied[i]>0,occupied[i],-i))
+@@ -1183,6 +1195,58 @@
+     free=third_floor_available_boards61()
+     return f'свободно досок {free} из {THIRD_FLOOR_BOARDS61}' if free<THIRD_FLOOR_BOARDS61 else ''
+ 
++ROOF_RETRY_HOURS62=24
++
++def roof_retry_status62(site):
++    # Use the same start thresholds. Gate/fence explain the threat, but their
++    # state is not a new safety threshold.
++    if s['expand'] or s['community_build']:
++        return 'cancel','открыт другой проект'
++    if type(site) is not int or not 0<=site<4 or third_floor_occupancy62() is None:
++        return 'cancel','изменилась занятость домов или выбранная площадка'
++    free=third_floor_available_boards61()
++    if free<THIRD_FLOOR_BOARDS61:
++        return 'cancel',f'свободно досок {free} из {THIRD_FLOOR_BOARDS61}'
++    if s['food']<2*len(s['people']):
++        return 'cancel','сначала пополнить запас еды'
++    if not adults():
++        return 'cancel','нет взрослого для строительства'
++    if s['threat'] or s['damage']:
++        gate='закрыты' if s['gate_closed'] else 'открыты' if s['gate'] else 'нет'
++        return 'wait',f"волки {s['threat']} · повреждения ограды {s['damage']} · забор {s['fence']}/16 · ворота {gate}"
++    # Full eligible occupancy guarantees the need for housing. The family
++    # ranking is a selection preference, not a reason to retarget an accepted roof.
++    return 'start',''
++
++def retry_roof_work62():
++    # Called only by a real resident work step, not clock-only updates or views.
++    ticket=s.get('roof_intent62')
++    if ticket is None: return
++    plan=s.get('director') or {}
++    now=s['clock_hours']
++    if (not isinstance(ticket,dict) or type(ticket.get('home')) is not int
++            or type(ticket.get('plan')) is not int or ticket['plan']!=plan.get('id')
++            or not s['gemma_enabled'] or not director_live()
++            or any(type(ticket.get(k)) not in (int,float) or not math.isfinite(ticket[k]) for k in ('at','until'))
++            or ticket['until']!=ticket['at']+ROOF_RETRY_HOURS62 or not ticket['at']<=now<ticket['until']):
++        s.pop('roof_intent62',None)
++        note('Третий этаж · ожидание решения Gemma завершено')
++        return
++    site=ticket['home']
++    verdict,detail=roof_retry_status62(site)
++    if verdict=='wait':
++        if detail!=ticket.get('reason'):
++            ticket['reason']=detail
++            note('Третий этаж · ожидание безопасности · '+detail)
++        return
++    s.pop('roof_intent62',None)
++    label=f"Gemma · план №{ticket['plan']}"
++    if verdict=='cancel':
++        note(label+' · третий этаж снят с ожидания · '+detail)
++        return
++    start_housing61(('third_floor',site),label,retained_roof=True)
++    note(label+' · проект возобновлён на безопасном ходу')
++
+ def need_housing(extra=2):
+     if not can_extend(): return False
+     if capacity()<len(s['people'])+extra or any(p.get('home') is None for p in s['people']):
+@@ -1590,10 +1654,12 @@
+     missing=[f'{k} ×{n-qty58(k)}' for k,n in required.items() if n>qty58(k)]
+     return 'нужны '+', '.join(missing) if missing else 'материалы на складе'
+ 
+-def start_housing61(proposal,source):
++def start_housing61(proposal,source,*,retained_roof=False):
+     kind,idx=proposal
+     if kind=='third_floor':
+-        if housing_plan61()!=proposal: return
++        if retained_roof:
++            if roof_retry_status62(idx)[0]!='start': return
++        elif housing_plan61()!=proposal: return
+         s['community_build']=dict(kind='floor',level=3,home=idx,cost=THIRD_FLOOR_BOARDS61,progress=0,
+                                   name='Дом № '+str(idx+1)+' · третий этаж')
+         note(source+' · третий этаж дома № '+str(idx+1)+' · 12 досок')
+@@ -3248,6 +3314,7 @@
+             architect()
+             director_tick()
+             migration_poll()
++            retry_roof_work62()
+             community_plan()
+             for resident in s['people']: promote(resident)
+             assign_homes()
+@@ -5690,7 +5757,7 @@
+                         migration_pending=None
+                         if s['candidate']: s['candidate'].update(status='waiting',fallback=True)
+                         clear_resident_jobs()
+-                        s.pop('director',None); s['next_plan']=0
++                        s.pop('director',None); s.pop('roof_intent62',None); s['next_plan']=0
+                         if brain_transport: brain_transport.cancel()
+                     else:
+                         brain_retry_at=0
+@@ -5703,6 +5770,7 @@
+                     s['council_cycle']=dict(stage=0,idea='',proposal=None,feedback='',attempts=0,diagnostic='Совет перезапущен')
+                     s['council_notes']={}
+                     brain_retry_at=0
++                    s.pop('roof_intent62',None)
+                     s['next_plan']=0; s['director_diag']='Обновление на следующем ходу'
+                     save()
+                 return self.send('Совет перезапущен; мир сохранён'.encode(),typ)
+@@ -5715,6 +5783,7 @@
+                         v=d["profile"].strip()
+                         if not 1<=len(v)<=500: raise ValueError("От 1 до 500 символов")
+                         s["architect_profile"]=v; s["next_plan"]=0
++                        s.pop('roof_intent62',None)
+                     elif self.path=="/agent":
+                         if d['agent'] not in s['council_profiles'] or not 1<=len(d['profile'].strip())<=500: raise ValueError('Некорректный промт')
+                         s['council_profiles'][d['agent']]=d['profile'].strip()
