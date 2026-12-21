@@ -42,13 +42,19 @@ with TemporaryDirectory(prefix='done-next-') as tmp:
     archive=g.view()
     empty=copy.deepcopy(archive)
     for p in empty['people']:p['bio58']=[]
+    frame_wait=copy.deepcopy(idle_repair)
+    frame_wait.update(expand=True,frame58=False,progress=0,damage=0)
+    frame_wait['projects']=[dict(item='Пилот',done=False,id=savr['id'],progress=1)]
+    unchosen=copy.deepcopy(empty);unchosen.update(done=False,expand=False,frame58=False,progress=0)
     checks=[
+     (frame_wait,'Дом №2 готов · день 10','Дом №3 · ожидает каркас'),
+     (unchosen,'Нет подтверждённых завершений','Нет открытого проекта'),
      (stage,'Дом №2 готов · день 10','Второй этаж дома №1 · 3/8 досок'),
-     (idle_repair,'Дом №2 готов · день 10','Следующий проект ещё не выбран'),
+     (idle_repair,'Дом №2 готов · день 10','Нет открытого проекта'),
      (real_repair,'Дом №2 готов · день 10','Ремонт ограды'),
-     (after,'Дом №2 готов · день 10','Следующий проект ещё не выбран'),
-     (archive,'Дом №2 готов · день 10','Следующий проект ещё не выбран'),
-     (empty,'Нет подтверждённых завершений','Следующий проект ещё не выбран')]
+     (after,'Дом №2 готов · день 10','Нет открытого проекта'),
+     (archive,'Дом №2 готов · день 10','Нет открытого проекта'),
+     (empty,'Нет подтверждённых завершений','Нет открытого проекта')]
     with g.NovaHTTPServer(('127.0.0.1',0),g.H) as server:
         worker=Thread(target=server.serve_forever,daemon=True);worker.start()
         try:
