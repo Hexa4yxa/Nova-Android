@@ -1,0 +1,31 @@
+name: Verify GENESIS 0.62 outcomes
+on:
+  push:
+    branches: [genesis/verify-062-outcomes]
+    paths: ['GENESIS/**', '.github/workflows/genesis-verify-062-outcomes.yml']
+permissions:
+  contents: read
+jobs:
+  outcomes:
+    runs-on: ubuntu-24.04
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm exact baseline fails at the new outcome proof
+        run: |
+          echo 'd1cfa508440b6a6be39d6036b024d376f550ae5d2804e725d114634b7acdb8b6  GENESIS/NOVA62.py' | sha256sum -c -
+          if python GENESIS/tests/test_outcomes62.py GENESIS/NOVA62.py >/tmp/genesis-outcomes-old.log 2>&1; then exit 1; fi
+          grep 'распилено досок' /tmp/genesis-outcomes-old.log
+      - name: Apply exact isolated patch and confirm digest
+        run: |
+          git apply --check GENESIS/patches/062-actual-outcomes.patch
+          git apply GENESIS/patches/062-actual-outcomes.patch
+          echo 'fc8573cef0b9ef2a28d034c462d2f6b273aef1cdf4d91276550854903fc0e349  GENESIS/NOVA62.py' | sha256sum -c -
+      - name: Browser dependency
+        run: |
+          python -m pip install 'playwright==1.54.0'
+          python -m playwright install --with-deps chromium
+      - name: Native engine HTTP and compact Chromium
+        run: python GENESIS/tests/test_outcomes62.py GENESIS/NOVA62.py --chromium
