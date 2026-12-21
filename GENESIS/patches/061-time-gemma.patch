@@ -1,0 +1,86 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -2106,6 +2106,17 @@
+ def crisis53():
+     return bool(s['threat'] or s['food']<2*len(s['people']) or any(p['health']<45 for p in s['people']))
+ 
++COUNCIL_CLOCK_BUDGET53=6.0
++
++def council_clock_left53():
++    if s['auto51'] and s['gemma_enabled'] and council_pending is not None:
++        # clock53 belongs to this particular world snapshot, not the last HTTP probe.
++        return max(0.0,round(council_pending['clock53']+COUNCIL_CLOCK_BUDGET53-s['clock_hours'],9))
++    return None
++
++def council_clock_held53():
++    return running and not error and council_clock_left53()==0.0
++
+ def rate51():
+     if not s['auto51']: return s['speed']
+     if not s['gemma_enabled']: return .25 if crisis53() else 1
+@@ -2113,7 +2124,7 @@
+         # Slow progressively on an unexpectedly long request, while keeping time moving.
+         age=max(0,s['clock_hours']-council_pending['clock53'])
+         estimate=max(12,s['latency51'],time.monotonic()-council_pending['start'])
+-        pace=min(1,4/estimate,max(.001,(6-age)/15))
++        pace=min(1,4/estimate,max(.001,(COUNCIL_CLOCK_BUDGET53-age)/15))
+     else:
+         pace=1 if gemma_health[0]=='ready' else .25
+     return round(min(.1 if crisis53() else 1,pace),4)
+@@ -2125,6 +2136,7 @@
+     if council_pending:
+         age=s['clock_hours']-council_pending['clock53']
+         detail+=f" · {council_pending['stage']} · прошло {age:.1f} игр. ч"
++        if council_clock_held53(): detail+=' · часы ждут окончания плана'
+     if director_live():
+         detail+=f" · план ещё на {s['director']['until53']-s['clock_hours']:.1f} ч"
+     elif not council_pending and not failures59: detail+=' · действуют правила'
+@@ -2727,7 +2739,12 @@
+     dt=0 if clock_ref is None else now-clock_ref
+     clock_ref=now
+     if running and not error and 0<dt<=CLOCK_GAP:
+-        advance_clock(dt,work=True)
++        rate=rate51()
++        left=council_clock_left53()
++        if left is not None: rate=min(rate,left/dt)
++        if rate>0: advance_clock(dt,rate=rate,work=True)
++        # A valid loop tick still polls the council result/timeout when the clock
++        # is held. Elapsed time is already consumed; never replay it on release.
+         return True
+     return False
+ 
+@@ -2781,6 +2798,7 @@
+         people=people,families59=families59(),steps59=display59(),brief58=brief58(),db58=db58(),
+         busy=busy,
+         lab54=lab54,testing54=testing54,sync_status=status53(),speed=rate51(),actual51=rate51(),metrics51=metrics51(),forecast51=economics51(),adaptive_interval=round(adaptive_interval(),1),
++        waiting_clock53=council_clock_held53(),
+         ai_pending=int(bool(prayer_pending or resident_pending or council_pending is not None or migration_pending or (brain_task and brain_task.is_alive()))),
+         running=running,
+         error=error,
+@@ -3665,7 +3683,7 @@
+  $('demography').textContent+=' · Трудоспособные: '+s.demography.working+' · Старшие 65+: '+s.demography.elders+' · Семьи репродуктивного возраста: '+s.demography.pairs+' · '+s.demography.explanation+' · '+s.demography.reason;
+ 
+  if(!$('archprofile').dataset.loaded){$('archprofile').value=s.architect_profile;$('archprofile').dataset.loaded='1'}
+- $('speed').textContent=(s.auto51?'Авто · ':'')+'1 игровой час за '+(1/s.speed).toFixed(2)+' с';
++ $('speed').textContent=s.waiting_clock53?'Авто · часы ждут окончания плана':(s.auto51?'Авто · ':'')+'1 игровой час за '+(1/s.speed).toFixed(2)+' с';
+  if(document.activeElement!==$('quick_speed'))$('quick_speed').value=String(s.auto51?0:s.speed);
+  $('sync53').textContent=s.sync_status;
+  $('origin53').textContent='Исходный мир · '+s.origin53;
+@@ -3692,7 +3710,7 @@
+  $('ask').hidden=s.done;
+  $('reply').textContent=!s.done&&s.reply?'Лесопилка — «'+s.reply+'»':'';
+  const total=Math.floor(s.hour*60), stamp=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+- let status='День '+(s.day+1)+' · '+stamp+' · '+(s.running?'Мир живёт':'Пауза')+(s.gemma.status==='thinking'?' · Gemma думает':'');
++ let status='День '+(s.day+1)+' · '+stamp+' · '+(s.waiting_clock53?'Часы ждут окончания плана':s.running?'Мир живёт':'Пауза')+(s.gemma.status==='thinking'?' · Gemma думает':'');
+  if(s.busy&&!s.running)status+=' · Затем пауза';
+  $('status').textContent=s.error||status+' · '+s.council_status;
+  profiles(s);
+@@ -3724,7 +3742,7 @@
+ async function refresh(){
+  if(pending)return;pending=true;
+  try{const r=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Нет ответа ('+r.status+')');const raw=await r.text();const next=JSON.parse(raw);
+- if(!state||state.turn!==next.turn||state.hour!==next.hour||!state.running||!next.running)lastProgressAt=Date.now();
++ if(!state||state.turn!==next.turn||state.hour!==next.hour||!state.running||!next.running||next.waiting_clock53)lastProgressAt=Date.now();
+  if(raw!==lastStateText||connectionFailures){render(next);lastStateText=raw}
+  if(next.running&&Date.now()-lastProgressAt>Math.max(20000,next.adaptive_interval*1500+5000))$('status').textContent='Часы стоят · ход '+next.turn+' · проверяю сервер';
+  if(connectionFailures&&/timed out|timeout|failed to fetch/i.test($('err').textContent))$('err').textContent='';connectionFailures=0;if(r.headers.get('X-Nova-Cached')==='1')$('status').textContent='Мир занят · последний снимок '+state.turn}
