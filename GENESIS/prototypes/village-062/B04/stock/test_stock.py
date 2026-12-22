@@ -109,7 +109,7 @@ def browser_checks(browser, g, frames, url, label, width, height, out):
 def main():
     paths = [Path(x).resolve() for x in sys.argv[1:3]]
     out = Path(sys.argv[3])
-    out.mkdir(exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     for path in paths:
         with TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp):
             g, frames = fixture(path)
