@@ -36,6 +36,7 @@ def commit_and_reload(game, source, folder, label):
     assert restarted.loaded_save62
     after = restarted.view()["people"][3]
     assert before == location(after) and after["action"] == person["action"]
+    assert person.get("inside_home") == after.get("inside_home")
     print(person["action"], before, "reload OK")
     return restarted, before
 
@@ -52,6 +53,7 @@ def child(game, source, folder):
         assert ("play", label, "home0") in game.options(game.s["people"][3])
         game, facts = commit_and_reload(game, source, folder, label)
         assert facts == (0, "home0", *game.places["home0"], None)
+        assert game.view()["people"][3].get("inside_home") == ("home0" if threat else None)
 
 
 def builder(game, source, folder):
@@ -67,9 +69,11 @@ def builder(game, source, folder):
     game, site = commit_and_reload(game, source, folder, "Строить третий этаж")
     assert game.s["community_build"]["progress"] == 4
     assert site[:2] == (address, f"home{worksite}")
+    assert game.view()["people"][3].get("inside_home") is None
     game.s["people"][3]["hunger"] = 70
     game, meal = commit_and_reload(game, source, folder, "Поесть")
     assert meal[:2] == (address, f"home{address}")
+    assert game.view()["people"][3].get("inside_home") == f"home{address}"
 
 
 def cancellation(game, source, folder):
@@ -109,4 +113,4 @@ if __name__ == "__main__":
             game = boot(source, folder)
             assert not game.loaded_save62
             check(game, source, folder)
-    print("BLOCKER reproduced: home is an address and where is a waypoint.")
+    print("PASS: indoor presence, outdoor work, cancellation and reload")
