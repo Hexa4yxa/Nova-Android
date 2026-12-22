@@ -3306,6 +3306,9 @@ def step(auto=False, reserved=False, resident_id=None):
                 if dest:
                     p.update(x=x, y=y, where=dest)
                 result = apply(p, a, label)
+                # Physical presence is independent of the assigned household.
+                if dest:
+                    p['inside_home'] = dest if dest.startswith('home') and dest[4:].isdigit() and int(dest[4:]) < s['houses'] and (a in ('eat','rest','care','eldercare') or (a == 'play' and label == 'Играть дома до конца тревоги')) else None
                 p['blocked51']='' if chosen else why
                 progress59(p,a,result,before)
                 count_work(before,p,a)
@@ -3479,6 +3482,10 @@ def view():
                 target=active["dest"],
                 plan=active["label"],
             )
+        indoor=p.get('inside_home')
+        q['inside_home']=indoor if isinstance(indoor,str) and indoor==p.get('where') and indoor.startswith('home') and indoor[4:].isdigit() and int(indoor[4:])<s['houses'] else None
+        if active and i==active['i'] and active.get('dest') and active['dest']!=p.get('where'):
+            q['inside_home']=None
         q["current_order"]=order(p)
         people.append(q)
     return dict(
