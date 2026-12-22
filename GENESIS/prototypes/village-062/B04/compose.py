@@ -30,7 +30,17 @@ def compose():
         data = out.read_bytes()
         if sha256(data).hexdigest() != EXPECTED:
             raise ValueError('B03 source hash mismatch')
-        return data
+    # Apply the indoor-state overlay only after verifying the unchanged B03 input.
+    source = data.decode('utf-8')
+    anchor = "                p['blocked51']"
+    if source.count(anchor) != 1:
+        raise ValueError('Indoor overlay anchor mismatch')
+    source = source.replace(anchor, "                # Physical presence is independent of the assigned household.\n                if dest:\n                    p['inside_home'] = dest if dest.startswith('home') and dest[4:].isdigit() and int(dest[4:]) < s['houses'] and (a in ('eat','rest','care','eldercare') or (a == 'play' and label == 'Играть дома до конца тревоги')) else None\n" + anchor, 1)
+    anchor = "        q[\"current_order\"]"
+    if source.count(anchor) != 1:
+        raise ValueError('Indoor overlay anchor mismatch')
+    source = source.replace(anchor, "        indoor=p.get('inside_home')\n        q['inside_home']=indoor if isinstance(indoor,str) and indoor==p.get('where') and indoor.startswith('home') and indoor[4:].isdigit() and int(indoor[4:])<s['houses'] else None\n        if active and i==active['i'] and active.get('dest') and active['dest']!=p.get('where'):\n            q['inside_home']=None\n" + anchor, 1)
+    return source.encode('utf-8')
 
 
 if __name__ == '__main__':
