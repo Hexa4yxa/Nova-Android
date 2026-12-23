@@ -2,7 +2,7 @@ name: GENESIS QA
 
 on:
   push:
-    branches: [genesis/develop]
+    branches: [genesis/develop, genesis/living-homes]
     paths: ['GENESIS/**', '.github/workflows/genesis-qa.yml']
   pull_request:
     branches: [genesis/develop]
@@ -13,6 +13,25 @@ permissions:
   contents: read
 
 jobs:
+  living-homes:
+    if: github.ref == 'refs/heads/genesis/living-homes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compose and test indoor presence
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          folder=GENESIS/prototypes/village-062/B04
+          python "$folder/compose.py" "$stage/B04.py"
+          python -m py_compile "$stage/B04.py"
+          python "$folder/test_location.py" "$stage/B04.py"
+
   simulation:
     name: Simulation, Hypothesis and saves
     runs-on: ubuntu-24.04
