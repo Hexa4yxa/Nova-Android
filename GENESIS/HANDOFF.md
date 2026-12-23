@@ -1,5 +1,8 @@
 # GENESIS — передача работы
 
+## 23 декабря 11:07 — Живые дома / CI
+- Run 51282854453: living-homes (compose, py_compile, test_location) и simulation success; Chromium prototype success, live game failure: скрытый #familygroup внутри закрытого #residentfilters61. Исправлен сценарий раскрытия родителя без удаления проверок, SHA 8713f0d0ce58e5c75789e5ef8331c21dc6bc5521 в living-homes. Повторный CI пока не подтверждён. Следующий шаг: проверить новый run, затем карту и узкую интеграцию. #47/main не изменены.
+
 ## 23 декабря 10:06 — проверка Живых домов
 - PR #51 остаётся конфликтным; CI на 405abea8 отсутствует. В отдельной ветке living-homes добавлен push-триггер и отдельный job композиции, py_compile и test_location.py: e438a560f0a82b3c6f2ea4cc1c3eda9d141e52ab. Результат пока не подтверждён. Следующий шаг: проверить push CI этого SHA и исправить конкретные отказы; не объединять #51 массово. #47/main не изменены.
 
