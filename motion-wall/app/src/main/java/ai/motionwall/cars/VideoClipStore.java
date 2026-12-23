@@ -1,6 +1,7 @@
 package ai.motionwall.cars;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.content.SharedPreferences;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
@@ -36,7 +37,7 @@ public final class VideoClipStore {
         }
     }
 
-    private static void importStream(Context context, InputStream in) throws IOException {
+    private static synchronized void importStream(Context context, InputStream in) throws IOException {
         File next=new File(context.getFilesDir(),"clip_"+System.nanoTime()+".mp4");
         try {
             long size=0;
@@ -75,6 +76,14 @@ public final class VideoClipStore {
                 throw new IOException("Нужно настоящее видео длительностью 1–30 секунд");
             if((long)width*height > 3840L*2160L)
                 throw new IOException("4K максимум. Для живых обоев лучше 720p");
+            // Metadata alone does not establish that a decoder can read the movie.
+            // Sample bounded-size frames before committing the new selection.
+            for(long timeUs : new long[]{0L, milliseconds*500L, milliseconds*900L}) {
+                Bitmap frame=metadata.getScaledFrameAtTime(timeUs,
+                    MediaMetadataRetriever.OPTION_CLOSEST, 160, 160);
+                if(frame==null)throw new IOException("Видео не декодируется; прежние обои сохранены");
+                frame.recycle();
+            }
         }finally{metadata.release();}
     }
     private static int parseInt(String value){
