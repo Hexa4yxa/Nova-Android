@@ -165,6 +165,10 @@ def check_browser(observer=False):
             page.locator('[data-tab="people"]').click()
             expect(page.locator("#population_summary")).to_contain_text(re.compile(r"Всего [1-9]"))
             expect(page.locator("#pane-people .person .plan").first).to_be_visible()
+            filters = page.locator("#residentfilters61")
+            if filters.count() and not filters.evaluate("(node) => node.open"):
+                filters.locator(":scope > summary").click()
+                expect(filters).to_have_attribute("open", "")
             page.locator("#familygroup summary").click()
             expect(page.locator("#familytree")).to_contain_text(
                 re.compile(r"Дети:|Детей нет|Родители:|Семейных связей пока нет"))
