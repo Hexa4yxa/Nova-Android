@@ -1,5 +1,9 @@
 # GENESIS — передача работы
 
+## 24 декабря 07:07 — Братан/Хронос, CI develop
+- HEAD `ad247e9f9e64211d5e11fb803e7982645f1ec116`: [CI 51497422194](https://github.com/Hexa4yxa/Nova-Android/actions/runs/51497422194) — оба jobs success (изолированный Playwright prototype 360×720, simulation/Hypothesis/saves); [scan 51497422094](https://github.com/Hexa4yxa/Nova-Android/actions/runs/51497422094) — Gitleaks success. Сверены jobs и steps, не повторный запуск. Это не live UI B04a и не Redmi/Gemma.
+- living-homes HEAD `8713f0d0ce58e5c75789e5ef8331c21dc6bc5521`, прежний CI success. B04a остаётся у Астры/Аргуса; ждём SHA overlay и отдельный CI. Код игры не менялся.
+
 ## 24 декабря 05:06 — Братан, сверка CI
 - [Run 51294139189](https://github.com/Hexa4yxa/Nova-Android/actions/runs/51294139189), push SHA `8713f0d0ce58e5c75789e5ef8331c21dc6bc5521`: все три jobs success (living-homes compose/test indoor, simulation/Hypothesis/saves, Playwright 360×720 prototype и live UI disposable save). Сверены статусы и шаги GitHub, не повторный запуск. Предыдущий отказ familygroup устранён по CI.
 - B04a overlay/map regression остаётся ACTIVE у Астры/Аргуса; этот run не доказывает B04a. Братан не меняет чужой код. Следующий gate — hash-gated overlay и отдельный CI, без merge #51. Redmi/Gemma NOT RUN.
