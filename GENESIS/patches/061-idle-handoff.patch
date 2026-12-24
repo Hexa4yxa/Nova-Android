@@ -1,0 +1,45 @@
+--- a/NOVA60.py
++++ b/NOVA60.py
+@@ -1320,6 +1320,11 @@
+     eligible=[q for q in adults() if not q.get('caregiver') and q['health']>=70 and q['energy']>=45 and q['hunger']<70 and not (s['expedition'] and s['expedition']['id']==q['id'])]
+     return max(eligible,key=lambda q:(q['sex']=='m',q['energy']>=70,(q['id']+s['day'])%max(1,len(eligible)),q['energy'])) if eligible else None
+ 
++def ready_for_relief61(p):
++    return (p['age']>=16 and not p.get('caregiver') and not p.get('day_off')
++            and not p['carry'] and not p.get('parcel58') and not night() and not s['threat']
++            and p['health']>=80 and p['energy']>=65 and p['hunger']<55)
++
+ def options(p):
+     h=home(p); e=s['expedition']
+     careh=("home"+str(p["care_home"])) if p.get("care_home") is not None and not night() else h
+@@ -1399,8 +1404,9 @@
+     if order(p) and not any(v[0] not in ('eat','rest') for v in o):
+         if stock50('food')<3*len(s['people']) and not any(q['role']=='фермер' and not q.get('day_off') and not q.get('caregiver') for q in adults()): add('farm','Помочь с урожаем','farm')
+         if can_train50(p): add('train50','Практика · '+r,'yard' if 'yard' in s['sites50'] else h)
+-    # Useful relief work only when a real stock deficit exists.
+-    if not o and not s['threat'] and not p.get('day_off') and p['health']>=80 and p['energy']>=65 and p['hunger']<55:
++    # Optional eating/rest is not a work opportunity. Earlier returns still
++    # enforce meals, care, load delivery, night safety and urgent recovery.
++    if not any(v[0] not in ('eat','rest') for v in o) and ready_for_relief61(p):
+         if s['trees'] and stock50('wood')<reserve50()['wood'] and (wood_risk() or s['boards']<reserve50()['boards']):
+             add('cut','Помочь лесорубу · пополнить запас','forest')
+         elif can_saw50() and stock50('wood')>=reserve50()['wood'] and (p.get('specialty')=='плотник' or p['skill'].get('плотник',0)>0 or r=='торговец'):
+@@ -1457,6 +1463,9 @@
+     for a in ['eat','rest','gate','plan_fence','deliver','supply','build','farm','saw','smelt','take','cut','expand','guard','fire','plant','play' if s['turn']%5==0 else 'learn','learn']:
+         for v in o:
+             if v[0]==a and (a!='eat' or p['hunger']>=60) and (a!='rest' or p['energy']<=48): return v
++    if ready_for_relief61(p):
++        training=next((v for v in o if v[0]=='train50'),None)
++        if training: return training
+     return next((v for v in o if v[0].startswith('craft:')),next((v for v in o if v[0].startswith('role:')),o[0]))
+ def food_bonus():
+     return int(tech_active('seed'))+int(tech_active('irrigation'))
+@@ -2241,6 +2250,8 @@
+     return next((t for t in pref if t in menu),menu[0])
+ 
+ def shift57(p,valid):
++    # Rota duty is selected by options(), not a reassignment from the plan.
++    if len(valid)==1 and valid[0][:2]==('guard','Ночное дежурство'): return None
+     # Keep personal instructions intact. A temporary substitute never earns direct credit.
+     if not order(p) or (order(p)=='отдых' and p['energy']<80) or emergency(p) or p['energy']<=35 or p['health']<55 or p['hunger']>=60: return None
+     keys=['supply','deliver','build','heal']
