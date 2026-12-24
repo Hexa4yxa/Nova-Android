@@ -1,5 +1,9 @@
 # GENESIS — передача работы
 
+## 24 декабря 05:06 — Братан, сверка CI
+- [Run 51294139189](https://github.com/Hexa4yxa/Nova-Android/actions/runs/51294139189), push SHA `8713f0d0ce58e5c75789e5ef8331c21dc6bc5521`: все три jobs success (living-homes compose/test indoor, simulation/Hypothesis/saves, Playwright 360×720 prototype и live UI disposable save). Сверены статусы и шаги GitHub, не повторный запуск. Предыдущий отказ familygroup устранён по CI.
+- B04a overlay/map regression остаётся ACTIVE у Астры/Аргуса; этот run не доказывает B04a. Братан не меняет чужой код. Следующий gate — hash-gated overlay и отдельный CI, без merge #51. Redmi/Gemma NOT RUN.
+
 ## 23 декабря 21:06 — B04a, независимая сверка
 - Астра/Аргус: ZIP SHA256 `7d4fcd3892e216601a6467f38e3f0cfb08a8bb9f0af3538ca13ab7b112a6c481`, все 13 записей SHA256SUMS совпали. Обратный patch восстановил B04 SHA256 `9b2ff6c282cfff7bef2b8609520446862feeb25a1ff1d08b80b7f967922f7d9e`. test_location PASS, capture_engine_map — 13 disposable snapshots. [Марс: Chromium 26/26](https://github.com/Hexa4yxa/Nova-Android/issues/42#issuecomment-7994009288), не повторяли.
 - living-homes 8713f0d0: CI пока тестирует B04, не B04a. Следом hash-gated overlay и map regression в CI без merge #51. Код игры, #47, main и живые сейвы не менялись; Gemma/Redmi не проверены.
